@@ -18,6 +18,7 @@ import {
   type Issue,
 } from "./backend";
 import {
+  duplicateParallelPart,
   insertGround,
   insertParallelPart,
   insertSeriesPart,
@@ -658,6 +659,11 @@ function renderInspector() {
       </label>
       <div class="inspector-actions">
         ${
+          branchParts().some((part) => part.kind === node.type)
+            ? `<button class="wide-action" data-action="duplicate" type="button" title="Duplicate this branch in parallel (D)">Duplicate parallel</button>`
+            : ""
+        }
+        ${
           catalog.find((part) => part.kind === node.type)?.ports.length === 2
             ? `<button data-action="rotate" type="button" title="Rotate the selected part (R)">Rotate part</button>`
             : ""
@@ -749,6 +755,18 @@ function insertPart() {
         : insertSeriesPart(latestSpec, selectedNode, partSelect.value, catalog, insertPin.value);
   if (!result) {
     setStatus(`Cannot insert ${insertMode.value} here`, "error");
+    return;
+  }
+  selectedNode = result.id;
+  autoFit = true;
+  replaceDocument(result.spec);
+}
+
+function duplicateSelectedPart() {
+  if (!latestSpec || !selectedNode) return;
+  const result = duplicateParallelPart(latestSpec, selectedNode, catalog);
+  if (!result) {
+    setStatus("Cannot duplicate this part in parallel", "error");
     return;
   }
   selectedNode = result.id;
@@ -953,6 +971,7 @@ insertMode.addEventListener("change", updateInsertState);
 addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
+  if (target?.closest("[data-action='duplicate']")) duplicateSelectedPart();
   if (target?.closest("[data-action='rotate']")) rotateSelectedPart();
   if (target?.closest("[data-action='delete']")) deleteSelectedPart();
 });
@@ -1047,6 +1066,11 @@ window.addEventListener("keydown", (event) => {
     if (key === "r") {
       event.preventDefault();
       rotateSelectedPart();
+      return;
+    }
+    if (key === "d") {
+      event.preventDefault();
+      duplicateSelectedPart();
       return;
     }
   }

@@ -661,7 +661,8 @@ p {
   gap: 8px;
 }
 
-.inspector-actions button:only-child {
+.inspector-actions button:only-child,
+.inspector-actions .wide-action {
   grid-column: 1 / -1;
 }
 

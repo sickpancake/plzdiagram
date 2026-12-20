@@ -27,6 +27,26 @@ export function nextNodeId(spec: DiagramSpec, kind: string): string {
   return `${prefix}${index}`;
 }
 
+// Voltmeter probes tap a net without changing series/parallel connectivity.
+function isVoltmeterEndpoint(source: DiagramSpec, endpoint: string): boolean {
+  const node = source.nodes.find((item) => item.id === endpoint.split(".")[0]);
+  return node?.type === "voltmeter";
+}
+
+function structuralWireMatches(
+  source: DiagramSpec,
+  edges: NonNullable<DiagramSpec["edges"]>,
+  endpoint: string,
+) {
+  return edges
+    .map((edge, index) => ({ edge, index }))
+    .filter(({ edge }) => edge.from === endpoint || edge.to === endpoint)
+    .filter(({ edge }) => {
+      const other = edge.from === endpoint ? edge.to : edge.from;
+      return !isVoltmeterEndpoint(source, other);
+    });
+}
+
 export function insertSeriesPart(
   source: DiagramSpec,
   selectedId: string,
@@ -45,17 +65,17 @@ export function insertSeriesPart(
   let edgeIndex = -1;
   if (preferredPort) {
     const endpoint = `${selectedId}.${preferredPort}`;
-    const matches = edges
-      .map((edge, index) => ({ edge, index }))
-      .filter(({ edge }) => edge.from === endpoint || edge.to === endpoint);
+    const matches = structuralWireMatches(source, edges, endpoint);
     if (matches.length !== 1) return undefined;
     edgeIndex = matches[0]!.index;
   } else {
     edgeIndex = edges.findIndex((edge) =>
-      selectedPart.ports.some(
-        (port) =>
-          edge.from === `${selectedId}.${port}` || edge.to === `${selectedId}.${port}`,
-      ),
+      selectedPart.ports.some((port) => {
+        const endpoint = `${selectedId}.${port}`;
+        if (edge.from !== endpoint && edge.to !== endpoint) return false;
+        const other = edge.from === endpoint ? edge.to : edge.from;
+        return !isVoltmeterEndpoint(source, other);
+      }),
     );
   }
   if (edgeIndex < 0) return undefined;
@@ -104,9 +124,9 @@ export function insertParallelPart(
   const edges = source.edges ?? [];
   const sides = selectedPart.ports.map((port) => {
     const endpoint = `${selectedId}.${port}`;
-    const matches = edges.filter((edge) => edge.from === endpoint || edge.to === endpoint);
+    const matches = structuralWireMatches(source, edges, endpoint);
     if (matches.length !== 1) return undefined;
-    const edge = matches[0]!;
+    const edge = matches[0]!.edge;
     return edge.from === endpoint ? edge.to : edge.from;
   });
   const [firstSide, secondSide] = sides;
@@ -199,6 +219,24 @@ export function removePart(
   }
   spec.edges = editEdges;
   return spec;
+}
+
+export function duplicateParallelPart(
+  source: DiagramSpec,
+  selectedId: string,
+  catalog: CatalogPart[],
+): { spec: DiagramSpec; id: string } | undefined {
+  const selected = source.nodes.find((node) => node.id === selectedId);
+  if (!selected) return undefined;
+  const inserted = insertParallelPart(source, selectedId, selected.type, catalog);
+  if (!inserted) return undefined;
+  const spec = updateNodeDetails(
+    inserted.spec,
+    inserted.id,
+    selected.label ?? undefined,
+    { ...((selected.props ?? {}) as Record<string, unknown>) },
+  );
+  return { spec, id: inserted.id };
 }
 
 export function rotatePart(

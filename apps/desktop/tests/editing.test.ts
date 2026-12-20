@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  duplicateParallelPart,
   insertGround,
   insertParallelPart,
   insertSeriesPart,
@@ -109,6 +110,30 @@ test("insertSeriesPart orientates an inserted battery as a source", () => {
   ]);
 });
 
+test("insertSeriesPart ignores voltmeter probes when finding the series wire", () => {
+  const measured: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+      { id: "V1", type: "voltmeter", props: { across: ["R1"] } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+      { from: "B1.positive", to: "V1.positive" },
+      { from: "V1.negative", to: "B1.negative" },
+    ],
+  };
+  const result = insertSeriesPart(measured, "R1", "resistor", catalog, "b");
+  assert.equal(result?.id, "R2");
+  assert.ok(
+    result?.spec.edges?.some(
+      (edge) => edge.from === "V1.negative" && edge.to === "B1.negative",
+    ),
+  );
+});
+
 test("insertSeriesPart rejects a selected pin shared by several wires", () => {
   const parallel: DiagramSpec = {
     domain: "electrical",
@@ -175,6 +200,29 @@ test("insertParallelPart wires a voltmeter across the selected part", () => {
   ]);
 });
 
+test("insertParallelPart ignores voltmeter probes at measured pin junctions", () => {
+  const measured: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+      { id: "V1", type: "voltmeter", props: { across: ["R1"] } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+      { from: "B1.positive", to: "V1.positive" },
+      { from: "V1.negative", to: "B1.negative" },
+    ],
+  };
+  const result = insertParallelPart(measured, "R1", "led", catalog);
+  assert.equal(result?.id, "D1");
+  assert.deepEqual(result?.spec.edges?.slice(-2), [
+    { from: "B1.positive", to: "D1.anode" },
+    { from: "D1.cathode", to: "B1.negative" },
+  ]);
+});
+
 test("insertParallelPart rejects a pin shared by several wires", () => {
   const parallel: DiagramSpec = {
     domain: "electrical",
@@ -194,6 +242,32 @@ test("insertParallelPart rejects a pin shared by several wires", () => {
   };
   assert.equal(insertParallelPart(parallel, "R1", "led", catalog), undefined);
   assert.notEqual(insertParallelPart(parallel, "D1", "led", catalog), undefined);
+});
+
+test("duplicateParallelPart copies the branch and its editable details", () => {
+  const loop: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor", label: "470 Ω", props: { resistance_ohm: 470 } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const result = duplicateParallelPart(loop, "R1", catalog);
+  assert.equal(result?.id, "R2");
+  assert.deepEqual(result?.spec.nodes[2], {
+    id: "R2",
+    type: "resistor",
+    label: "470 Ω",
+    props: { resistance_ohm: 470 },
+  });
+  assert.deepEqual(result?.spec.edges?.slice(-2), [
+    { from: "B1.positive", to: "R2.a" },
+    { from: "R2.b", to: "B1.negative" },
+  ]);
 });
 
 test("insertGround taps the chosen pin and removal drops only the ground", () => {
