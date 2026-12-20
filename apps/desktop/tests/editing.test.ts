@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   adjacentNodeId,
+  adjacentWireIndex,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -507,6 +508,14 @@ test("ohmLawText summarizes the circuit calculation", () => {
 test("wirePotentialText explains known and unavailable potentials", () => {
   assert.equal(wirePotentialText(0.003), "Nominal wire potential 3 mV");
   assert.equal(wirePotentialText(null), "Nominal wire potential unavailable");
+});
+
+test("adjacentWireIndex cycles through wires in order", () => {
+  assert.equal(adjacentWireIndex(3, undefined, 1), 0);
+  assert.equal(adjacentWireIndex(3, undefined, -1), 2);
+  assert.equal(adjacentWireIndex(3, 2, 1), 0);
+  assert.equal(adjacentWireIndex(3, 0, -1), 2);
+  assert.equal(adjacentWireIndex(0, undefined, 1), undefined);
 });
 
 test("adjacentNodeId cycles through the component order", () => {

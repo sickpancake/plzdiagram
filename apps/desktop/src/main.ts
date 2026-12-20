@@ -22,6 +22,7 @@ import {
 } from "./backend";
 import {
   adjacentNodeId,
+  adjacentWireIndex,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -968,6 +969,7 @@ function shortcutSection(): string {
       <summary>Keyboard shortcuts</summary>
       <dl>
         <dt>←/→</dt><dd>Select parts</dd>
+        <dt>W / V</dt><dd>Select wires / values</dd>
         <dt>R / D</dt><dd>Rotate / duplicate</dd>
         <dt>Delete</dt><dd>Delete part</dd>
         <dt>+ / − / 0</dt><dd>Zoom / fit</dd>
@@ -1594,6 +1596,17 @@ window.addEventListener("keydown", (event) => {
     if (key === "arrowleft" || key === "arrowup") {
       event.preventDefault();
       selectAdjacentPart(-1);
+      return;
+    }
+    if (key === "w") {
+      event.preventDefault();
+      const index = adjacentWireIndex(latestSpec?.edges?.length ?? 0, selectedWire, event.shiftKey ? -1 : 1);
+      if (index !== undefined) selectWire(index);
+      return;
+    }
+    if (key === "v") {
+      event.preventDefault();
+      setMeasurementsVisible(!showMeasurements);
       return;
     }
     if (key === "+" || key === "=") {

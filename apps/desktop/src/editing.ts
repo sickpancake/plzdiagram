@@ -75,6 +75,19 @@ export function wirePotentialText(voltage: number | null | undefined): string {
   return `Nominal wire potential ${measurementText(voltage, "V")}`;
 }
 
+
+export function adjacentWireIndex(
+  edgeCount: number,
+  current: number | undefined,
+  direction: 1 | -1,
+): number | undefined {
+  if (edgeCount <= 0) return undefined;
+  if (current === undefined || current < 0 || current >= edgeCount) {
+    return direction === 1 ? 0 : edgeCount - 1;
+  }
+  return (current + direction + edgeCount) % edgeCount;
+}
+
 export function adjacentNodeId(ids: string[], current: string | undefined, direction: number): string | undefined {
   if (ids.length === 0 || direction === 0) return undefined;
   const index = current === undefined ? -1 : ids.indexOf(current);
