@@ -889,6 +889,24 @@ p {
 }
 
 
+
+polyline.wire-selected:not(.wire-hit) {
+  stroke-width: 4px;
+  filter: drop-shadow(0 0 2px rgb(115 224 194 / 75%));
+}
+
+.wire-endpoints {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.wire-endpoints code {
+  color: var(--text);
+}
+
 .shortcut-help {
   margin-top: 10px;
   color: var(--muted);

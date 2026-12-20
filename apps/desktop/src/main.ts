@@ -220,6 +220,7 @@ let latestSpec: DiagramSpec | undefined;
 let latestLayout: ResolvedLayout | undefined;
 let latestOperatingPoint: OperatingPointValues | undefined;
 let selectedNode: string | undefined;
+let selectedWire: number | undefined;
 let issueNodeIds = new Set<string>();
 let documentPath: string | undefined;
 let savedFileSource: string | undefined;
@@ -362,6 +363,9 @@ function commitDocument(source: string) {
 function dropMissingSelection() {
   if (selectedNode && (!latestSpec || !findNode(latestSpec, selectedNode))) {
     selectedNode = undefined;
+  }
+  if (selectedWire !== undefined && (latestSpec?.edges?.length ?? 0) <= selectedWire) {
+    selectedWire = undefined;
   }
 }
 
@@ -639,6 +643,14 @@ function revealIssue(issue: IssueItem) {
 
 function selectNode(id: string | undefined) {
   selectedNode = id;
+  selectedWire = undefined;
+  highlightSelection();
+  renderInspector();
+}
+
+function selectWire(index: number | undefined) {
+  selectedWire = index;
+  selectedNode = undefined;
   highlightSelection();
   renderInspector();
 }
@@ -652,6 +664,14 @@ function selectAdjacentPart(direction: number) {
 function highlightSelection() {
   for (const part of stage.querySelectorAll<SVGGElement>(".part.selected, .part.issue")) {
     part.classList.remove("selected", "issue");
+  }
+  for (const wire of stage.querySelectorAll<SVGPolylineElement>("polyline.wire-selected")) {
+    wire.classList.remove("wire-selected");
+  }
+  if (selectedWire !== undefined) {
+    for (const wire of stage.querySelectorAll<SVGPolylineElement>(`polyline[data-wire="${selectedWire}"]`)) {
+      wire.classList.add("wire-selected");
+    }
   }
   for (const id of issueNodeIds) {
     stage.querySelector<SVGGElement>(`.part[data-node="${CSS.escape(id)}"]`)?.classList.add("issue");
@@ -906,6 +926,33 @@ function componentPicker(): string {
 }
 
 
+
+function wireInspectorContent(index: number): string {
+  const edge = latestSpec?.edges?.[index];
+  if (!edge) {
+    return `
+      <div class="inspector-empty">
+        <strong>Wire missing</strong>
+        <span>The selected wire is no longer in the spec.</span>
+      </div>`;
+  }
+  const voltage = latestOperatingPoint?.wireVoltages[index];
+  const potential = voltage === null || voltage === undefined ? "Unavailable" : measurementText(voltage, "V");
+  return `
+    <section class="component-summary">
+      <span class="component-type">wire</span>
+      <div class="wire-endpoints"><code>${escapeHtml(edge.from)}</code><span>↔</span><code>${escapeHtml(edge.to)}</code></div>
+    </section>
+    <section>
+      <h2>Nominal DC</h2>
+      <dl class="detail-grid">
+        <dt>Potential</dt><dd>${potential}</dd>
+      </dl>
+      <p class="muted-text">Relative to the battery negative terminal; ideal wires have no voltage drop.</p>
+    </section>
+    ${componentPicker()}`;
+}
+
 function shortcutSection(): string {
   return `
     <details class="shortcut-help">
@@ -931,6 +978,10 @@ function setInspectorContent(key: string, html: string) {
 
 function renderInspector() {
   updateInsertState();
+  if (selectedWire !== undefined) {
+    setInspectorContent(`wire:${selectedWire}`, wireInspectorContent(selectedWire));
+    return;
+  }
   if (!selectedNode) {
     setInspectorContent(
       "empty",
@@ -1448,10 +1499,7 @@ viewport.addEventListener("click", (event) => {
   const wire = target?.closest<SVGPolylineElement>("polyline[data-wire]");
   if (wire?.dataset.wire !== undefined && latestSpec) {
     const index = Number(wire.dataset.wire);
-    const edge = latestSpec.edges?.[index];
-    const endpoints = edge ? `${edge.from} ↔ ${edge.to} · ` : "";
-    showToast(`${endpoints}${wirePotentialText(latestOperatingPoint?.wireVoltages[index])}`);
-    selectNode(undefined);
+    selectWire(index);
     return;
   }
   const part = target?.closest<SVGGElement>(".part[data-node]");
