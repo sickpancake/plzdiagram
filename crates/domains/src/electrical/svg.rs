@@ -376,9 +376,24 @@ pub fn draw_with_options(
     let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
     let center = (left + right) / 2.;
     let title = layout.spec.title.as_deref().filter(|_| options.show_title);
+    let legend_text = if highest_potential > 1e-9 {
+        Some(format!(
+            "Wire color: 0 V black · {} orange · {} red",
+            engineering_text(highest_potential / 2.0, "V"),
+            engineering_text(highest_potential, "V")
+        ))
+    } else {
+        None
+    };
     for (text, size, weight, path) in [
         (title, style.label * 1.3, "bold", "/spec/title"),
         (options.caption, style.label, "normal", "/options/caption"),
+        (
+            legend_text.as_deref(),
+            style.label * 0.9,
+            "normal",
+            "/options/show_measurements",
+        ),
     ] {
         let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
             continue;
