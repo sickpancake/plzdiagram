@@ -296,6 +296,31 @@ test("removePart reverses a series insertion", () => {
   assert.deepEqual(removed, spec);
 });
 
+test("removePart ignores probes, restores the series wire and drops their meter", () => {
+  const measured: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "D1", type: "led" },
+      { id: "V1", type: "voltmeter", props: { across: ["D1"] } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "D1.anode" },
+      { from: "D1.cathode", to: "B1.negative" },
+      { from: "B1.positive", to: "V1.positive" },
+      { from: "V1.negative", to: "D1.cathode" },
+    ],
+  };
+  const removed = removePart(measured, "D1", catalog);
+  assert.deepEqual(removed?.nodes.map((node) => node.id), ["B1"]);
+  assert.deepEqual(removed?.edges, [{ from: "B1.positive", to: "B1.negative" }]);
+  assert.ok(
+    !removed?.edges?.some(
+      (edge) => edge.from.startsWith("D1.") || edge.to.startsWith("D1."),
+    ),
+  );
+});
+
 test("removePart drops a parallel branch without shorting the other branch", () => {
   const parallel: DiagramSpec = {
     domain: "electrical",

@@ -191,14 +191,28 @@ export function removePart(
       return { edge, index, port };
     })
     .filter((item) => item.port);
+  const structural = incident.filter(({ edge, port }) => {
+    const endpoint = `${id}.${port}`;
+    const other = edge.from === endpoint ? edge.to : edge.from;
+    return !isVoltmeterEndpoint(source, other);
+  });
   if (
-    incident.length !== part.ports.length ||
-    new Set(incident.map((item) => item.port)).size !== part.ports.length
+    structural.length !== part.ports.length ||
+    new Set(structural.map((item) => item.port)).size !== part.ports.length
   ) {
     return undefined;
   }
 
-  const otherEndpoints = incident.map(({ edge, port }) => {
+  const probeMeterIds = new Set(
+    incident
+      .flatMap(({ edge }) => [edge.from, edge.to])
+      .map((endpoint) => endpoint.split(".")[0])
+      .filter(
+        (nodeId) =>
+          nodeId !== id && source.nodes.find((item) => item.id === nodeId)?.type === "voltmeter",
+      ),
+  );
+  const otherEndpoints = structural.map(({ edge, port }) => {
     const endpoint = `${id}.${port}`;
     return edge.from === endpoint ? edge.to : edge.from;
   });
@@ -210,9 +224,34 @@ export function removePart(
   for (const index of incident.map((item) => item.index).sort((a, b) => b - a)) {
     editEdges.splice(index, 1);
   }
+
+  const meterIds = new Set(
+    spec.nodes
+      .filter((item) => item.type === "voltmeter")
+      .filter((item) => {
+        const across = (item.props as Record<string, unknown> | undefined)?.across;
+        const referencesPart = Array.isArray(across) && across.includes(id);
+        return referencesPart || probeMeterIds.has(item.id);
+      })
+      .map((item) => item.id),
+  );
+  if (meterIds.size) {
+    spec.nodes = spec.nodes.filter((item) => !meterIds.has(item.id));
+    const keptEdges = editEdges.filter((edge) => {
+      const fromNode = edge.from.split(".")[0]!;
+      const toNode = edge.to.split(".")[0]!;
+      return !meterIds.has(fromNode) && !meterIds.has(toNode);
+    });
+    editEdges.splice(0, editEdges.length, ...keptEdges);
+  }
+
   if (otherEndpoints.length === 2) {
     const hasWire = (endpoint: string) =>
-      editEdges.some((edge) => edge.from === endpoint || edge.to === endpoint);
+      editEdges.some((edge) => {
+        if (edge.from !== endpoint && edge.to !== endpoint) return false;
+        const other = edge.from === endpoint ? edge.to : edge.from;
+        return !isVoltmeterEndpoint(spec, other);
+      });
     if (!hasWire(otherEndpoints[0]!) && !hasWire(otherEndpoints[1]!)) {
       editEdges.push({ from: otherEndpoints[0]!, to: otherEndpoints[1]! });
     }
