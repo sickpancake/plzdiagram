@@ -324,6 +324,25 @@ fn open_branch_beside_a_live_path_is_still_analyzed() {
 }
 
 #[test]
+fn unknown_parts_keep_open_branch_voltages_unsolved() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":12}},
+        {"id":"R1","type":"resistor","props":{"resistance_ohm":100}},
+        {"id":"X1","type":"custom"},
+        {"id":"C1","type":"capacitor","props":{"capacitance_f":0.00001,"rated_voltage_v":6}}
+        ],"edges":[
+        {"from":"B1.positive","to":"R1.a"},
+        {"from":"B1.positive","to":"X1"},
+        {"from":"R1.b","to":"C1.a"},
+        {"from":"X1","to":"C1.a"},
+        {"from":"C1.b","to":"B1.negative"}
+        ]}"#,
+    );
+    assert!(validate(&spec).is_empty(), "{:?}", validate(&spec));
+}
+
+#[test]
 fn floating_nodes_between_series_opens_do_not_get_invented_voltages() {
     let spec = spec(
         r#"{"domain":"electrical","nodes":[

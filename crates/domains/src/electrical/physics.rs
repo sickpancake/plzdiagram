@@ -180,6 +180,15 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
     OperatingPoint::Complete { analysis, circuit }
 }
 
+fn has_unknown_part(tree: &Tree, spec: &DiagramSpec) -> bool {
+    match tree {
+        Tree::Part(index, _) => matches!(part_load(&spec.nodes[*index]), Load::Unknown),
+        Tree::Series(items) | Tree::Parallel(items) => {
+            items.iter().any(|item| has_unknown_part(item, spec))
+        }
+    }
+}
+
 fn zero_current_link(node: &Node) -> bool {
     match node.kind.as_str() {
         "resistor" | "lamp" | "inductor" | "ammeter" => true,
@@ -234,6 +243,9 @@ fn assign_open(
     low: f64,
     analysis: &mut Analysis,
 ) {
+    if has_unknown_part(tree, spec) {
+        return;
+    }
     let mut pins = Vec::new();
     tree.parts(&mut pins);
     let mut parent: Vec<_> = (0..2 * spec.nodes.len()).collect();
