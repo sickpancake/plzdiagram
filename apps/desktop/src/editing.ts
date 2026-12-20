@@ -54,6 +54,23 @@ export function propertyDisplayName(name: string): string {
 
 
 
+
+export function outwardTextPlacement(
+  point: [number, number],
+  min: [number, number],
+  max: [number, number],
+): { x: number; y: number; anchor: "start" | "middle" | "end" } {
+  const centerX = (min[0] + max[0]) / 2;
+  const centerY = (min[1] + max[1]) / 2;
+  const across = point[0] - centerX;
+  const down = point[1] - centerY;
+  if (Math.abs(across) > Math.abs(down)) {
+    const side = across >= 0 ? 1 : -1;
+    return { x: point[0] + side * 5, y: point[1] + 3, anchor: side > 0 ? "start" : "end" };
+  }
+  return { x: point[0] - 4, y: point[1] + 2, anchor: "end" };
+}
+
 export interface PinPotential {
   port: string;
   voltage: number | null | undefined;

@@ -29,6 +29,7 @@ import {
   insertSeriesPart,
   measurementText,
   ohmLawText,
+  outwardTextPlacement,
   parsePropertyInput,
   pinPotentials,
   powerRatingText,
@@ -666,6 +667,7 @@ function selectAdjacentPart(direction: number) {
 }
 
 function highlightSelection() {
+  stage.querySelector(".pin-overlay")?.remove();
   for (const part of stage.querySelectorAll<SVGGElement>(".part.selected, .part.issue")) {
     part.classList.remove("selected", "issue");
   }
@@ -682,7 +684,30 @@ function highlightSelection() {
   }
   if (!selectedNode) return;
   const selector = `.part[data-node="${CSS.escape(selectedNode)}"]`;
-  stage.querySelector<SVGGElement>(selector)?.classList.add("selected");
+  const selected = stage.querySelector<SVGGElement>(selector);
+  selected?.classList.add("selected");
+  const svg = currentSvg();
+  const placement =
+    latestLayout?.geometry.dimension === "2d" ? latestLayout.geometry.scene.nodes[selectedNode] : undefined;
+  if (!svg || !selected || !placement) return;
+  const overlay = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  overlay.classList.add("pin-overlay");
+  for (const [name, point] of Object.entries(placement.ports)) {
+    const at = outwardTextPlacement(point, placement.min, placement.max);
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("cx", String(point[0]));
+    dot.setAttribute("cy", String(point[1]));
+    dot.setAttribute("r", "1.8");
+    dot.classList.add("pin-dot");
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", String(at.x));
+    label.setAttribute("y", String(at.y));
+    label.setAttribute("text-anchor", at.anchor);
+    label.classList.add("pin-label");
+    label.textContent = name;
+    overlay.append(dot, label);
+  }
+  svg.appendChild(overlay);
 }
 
 const BRANCH_KINDS = ["resistor", "capacitor", "inductor", "switch", "lamp", "led", "diode"];

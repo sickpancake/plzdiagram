@@ -890,6 +890,27 @@ p {
 
 
 
+
+.pin-overlay {
+  pointer-events: none;
+}
+
+.pin-dot {
+  fill: var(--accent);
+  stroke: white;
+  stroke-width: 1px;
+}
+
+.pin-label {
+  fill: var(--accent);
+  stroke: white;
+  stroke-width: 2px;
+  paint-order: stroke;
+  font-family: ui-monospace, monospace;
+  font-size: 7px;
+  font-weight: 700;
+}
+
 polyline.wire-selected:not(.wire-hit) {
   stroke-width: 4px;
   filter: drop-shadow(0 0 2px rgb(115 224 194 / 75%));

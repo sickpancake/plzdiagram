@@ -10,6 +10,7 @@ import {
   measurementText,
   nextNodeId,
   ohmLawText,
+  outwardTextPlacement,
   parsePropertyInput,
   pinPotentials,
   powerRatingText,
@@ -503,6 +504,14 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
 
 
 
+
+
+test("outwardTextPlacement places pin labels outside a part", () => {
+  assert.deepEqual(outwardTextPlacement([0, 5], [0, 0], [20, 10]), { x: -5, y: 8, anchor: "end" });
+  assert.deepEqual(outwardTextPlacement([20, 5], [0, 0], [20, 10]), { x: 25, y: 8, anchor: "start" });
+  assert.deepEqual(outwardTextPlacement([10, 0], [0, 0], [20, 20]), { x: 6, y: 2, anchor: "end" });
+  assert.deepEqual(outwardTextPlacement([10, 20], [0, 0], [20, 20]), { x: 6, y: 22, anchor: "end" });
+});
 
 test("pinPotentials looks up the first wire touching each pin", () => {
   const divider = {
