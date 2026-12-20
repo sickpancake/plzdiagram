@@ -46,6 +46,15 @@ fn issue(
 }
 
 pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_checks(spec, issues, true);
+}
+
+/// Validation needed before geometry, excluding nominal physics plausibility checks.
+pub(super) fn validate_structure(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_checks(spec, issues, false);
+}
+
+fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics: bool) {
     for (index, node) in spec.nodes.iter().enumerate() {
         if !valid_id(&node.id) {
             issues.push(issue(
@@ -74,7 +83,7 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
     if issues.is_empty() {
         topology::check(spec, issues);
     }
-    if issues.is_empty() {
+    if include_physics && issues.is_empty() {
         physics::check(spec, issues);
     }
 }

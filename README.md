@@ -33,7 +33,9 @@ and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pins, properties,
-meter wiring and nominal DC circuit checks.
+meter wiring and nominal DC circuit checks. Nominal physics problems are
+diagnostics: a structurally valid circuit still lays out and renders while they
+are shown.
 The Rust core can lay out electrical series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
 diagrams and renders SVG through the same Rust code. The desktop app renders
 electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a

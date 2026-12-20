@@ -1,5 +1,5 @@
 use plzdiagram_core::DiagramSpec;
-use plzdiagram_domains::electrical::{NominalStatus, nominal_operating_point};
+use plzdiagram_domains::electrical::{NominalStatus, layout::layout, nominal_operating_point};
 use plzdiagram_domains::validate;
 
 fn spec(text: &str) -> DiagramSpec {
@@ -65,6 +65,10 @@ fn voltmeter_reading_must_match_the_nominal_divider_voltage() {
             "incorrect_reading".into(),
             "/nodes/3/props/reading_v".into()
         )
+    );
+    assert!(
+        layout(&spec).is_ok(),
+        "physics warnings must not block geometry"
     );
 }
 

@@ -9,7 +9,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use plzdiagram_core::{DiagramSpec, Geometry, Issue, Placement, ResolvedLayout, Scene, Version};
+use plzdiagram_core::{
+    DiagramSpec, Geometry, Issue, Placement, ResolvedLayout, Scene, Version, validate_with_catalog,
+};
 
 use super::{CATALOG, LABEL_GAP, label_width};
 
@@ -181,7 +183,8 @@ fn column_width(spec: &DiagramSpec, index: usize) -> f64 {
 
 /// Lay out a series-parallel circuit around a reference battery.
 pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
-    let issues = crate::validate(spec);
+    let mut issues = validate_with_catalog(spec, Some(CATALOG.as_slice()));
+    super::validate_structure(spec, &mut issues);
     if !issues.is_empty() {
         return Err(issues);
     }

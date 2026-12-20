@@ -31,7 +31,8 @@ Built:
   per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
   pins return `unsupported_topology`. The first battery anchors the loop unless
   a different negative terminal is grounded. Other batteries keep their pin
-  orientation as two-pin elements. Ground taps share the return rail.
+  orientation as two-pin elements. Ground taps share the return rail. Nominal
+  physics findings do not block layout or rendering of a structurally valid circuit.
   The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
   `Builtin::engine` is still pending.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
