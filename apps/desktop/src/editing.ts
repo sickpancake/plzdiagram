@@ -48,6 +48,11 @@ export function propertyDisplayName(name: string): string {
 }
 
 
+
+export function specDropPath(paths: readonly string[]): string | undefined {
+  return paths.find((path) => path.toLowerCase().endsWith(".json"));
+}
+
 export function circuitSummaryText(
   spec: DiagramSpec,
   point: OperatingPointValues,

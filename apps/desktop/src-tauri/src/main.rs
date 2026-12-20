@@ -86,7 +86,11 @@ fn export_file_name(spec: &DiagramSpec, extension: &str) -> String {
         }
     }
     let slug = slug.trim_matches('-');
-    format!("{}.{}", if slug.is_empty() { "circuit" } else { slug }, extension)
+    format!(
+        "{}.{}",
+        if slug.is_empty() { "circuit" } else { slug },
+        extension
+    )
 }
 
 fn ensure_export_extension(mut path: PathBuf, extension: &str) -> PathBuf {
@@ -121,7 +125,10 @@ fn write_export(
     let Some(file) = app
         .dialog()
         .file()
-        .add_filter("Export", &[extension.rsplit('.').next().unwrap_or(extension)])
+        .add_filter(
+            "Export",
+            &[extension.rsplit('.').next().unwrap_or(extension)],
+        )
         .set_file_name(export_file_name(spec, extension))
         .blocking_save_file()
     else {
@@ -142,7 +149,6 @@ fn write_export(
     })?;
     Ok(Some(path.display().to_string()))
 }
-
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -194,16 +200,25 @@ async fn open_spec_file(app: tauri::AppHandle) -> Result<Option<SpecFile>, Comma
             format!("Cannot use the selected file: {error}."),
         )
     })?;
+    read_spec_path(path).map(Some)
+}
+
+fn read_spec_path(path: PathBuf) -> Result<SpecFile, CommandError> {
     let source = std::fs::read_to_string(&path).map_err(|error| {
         command_error(
             "open_failed",
             format!("Cannot read {}: {error}.", path.display()),
         )
     })?;
-    Ok(Some(SpecFile {
+    Ok(SpecFile {
         path: path.display().to_string(),
         source,
-    }))
+    })
+}
+
+#[tauri::command]
+fn open_spec_path(path: String) -> Result<SpecFile, CommandError> {
+    read_spec_path(PathBuf::from(path))
 }
 
 #[tauri::command]
@@ -298,7 +313,8 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
             }
         }
     }
-    let power = (point.status == NominalStatus::Complete).then_some((supplied_power_w, absorbed_power_w));
+    let power =
+        (point.status == NominalStatus::Complete).then_some((supplied_power_w, absorbed_power_w));
     Ok(OperatingPointValues {
         status,
         parts,
@@ -338,7 +354,10 @@ async fn export_png(
 }
 
 #[tauri::command]
-async fn export_layout(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+async fn export_layout(
+    app: tauri::AppHandle,
+    source: String,
+) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
     let layout = resolve_layout(&source)?;
     let bytes = serde_json::to_vec_pretty(&layout).map_err(|error| {
@@ -456,6 +475,7 @@ fn main() {
             list_catalog,
             list_examples,
             open_spec_file,
+            open_spec_path,
             operating_point,
             render_svg,
             resolve_layout,
@@ -472,10 +492,31 @@ mod tests {
     use plzdiagram_core::Exporter;
 
     #[test]
+    fn open_spec_path_reads_a_json_file() {
+        let path = std::env::temp_dir().join(format!(
+            "plzdiagram-open-test-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(&path, "{\"domain\":\"electrical\"}").unwrap();
+        let opened = open_spec_path(path.display().to_string()).unwrap();
+        assert_eq!(opened.source, "{\"domain\":\"electrical\"}");
+        assert_eq!(opened.path, path.display().to_string());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn bundled_examples_validate_and_render() {
         for example in list_examples() {
             assert!(validate_spec(example.source).unwrap().is_empty());
-            assert!(render_svg(example.source, None).unwrap().starts_with("<svg"));
+            assert!(
+                render_svg(example.source, None)
+                    .unwrap()
+                    .starts_with("<svg")
+            );
             assert!(resolve_layout(example.source).is_ok());
         }
     }
@@ -537,7 +578,6 @@ mod tests {
         assert_eq!(point.load_resistance_ohm, Some(2000.0));
     }
 
-
     #[test]
     fn loaded_battery_reports_terminal_voltage_and_external_load() {
         let example = list_examples()
@@ -581,7 +621,10 @@ mod tests {
         .unwrap();
         assert_eq!(export_file_name(&spec, "svg"), "voltage-divider.svg");
         spec.title = None;
-        assert_eq!(export_file_name(&spec, "layout.json"), "circuit.layout.json");
+        assert_eq!(
+            export_file_name(&spec, "layout.json"),
+            "circuit.layout.json"
+        );
     }
 
     #[test]

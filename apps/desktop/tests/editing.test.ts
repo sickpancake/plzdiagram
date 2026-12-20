@@ -22,6 +22,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  specDropPath,
   starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
@@ -507,6 +508,12 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
 
 
 
+
+
+test("specDropPath chooses the first dropped JSON file", () => {
+  assert.equal(specDropPath(["notes.txt", "Circuit.JSON", "other.json"]), "Circuit.JSON");
+  assert.equal(specDropPath(["notes.txt"]), undefined);
+});
 
 test("circuitSummaryText describes the solved circuit in plain text", () => {
   const loaded: DiagramSpec = {

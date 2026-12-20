@@ -48,7 +48,7 @@ Built:
 - Tauri 2 desktop app that renders electrical circuits through the Rust core, with
   examples, JSON editing, clickable diagnostics that reveal the exact JSON key, pan/zoom,
   autosave with unsaved-change state, SVG/PNG/PDF/layout export,
-  native spec open/save, pin-targeted series insertion for branch parts, batteries and
+  native spec open/save and drag-and-drop opening, pin-targeted series insertion for branch parts, batteries and
   ammeters, parallel insertion for branch parts and voltmeters (including the measured
   `across` path), ground taps on a chosen pin, parallel branch duplication,
   deletion/rotation/replacement, reference-safe renaming, undo/redo and a component

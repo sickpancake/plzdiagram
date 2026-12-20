@@ -1,4 +1,5 @@
 import "./styles.css";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   commandError,
   exportLayout,
@@ -8,6 +9,7 @@ import {
   listCatalog,
   listExamples,
   openSpecFile,
+  openSpecPath,
   operatingPoint,
   renderSvg,
   resolveLayout,
@@ -19,6 +21,7 @@ import {
   type Example,
   type Issue,
   type OperatingPointValues,
+  type SpecFile,
 } from "./backend";
 import {
   adjacentNodeId,
@@ -41,6 +44,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  specDropPath,
   starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
@@ -1400,15 +1404,26 @@ function pathFilename(path: string) {
   return path.split(/[\/]/).pop() ?? path;
 }
 
+function useOpenedSpec(opened: SpecFile) {
+  setLinkedFile(opened.path, opened.source);
+  selectedNode = undefined;
+  autoFit = true;
+  commitDocument(opened.source);
+  showToast(`Opened ${pathFilename(opened.path)}`);
+}
+
 async function openDocumentFile() {
   try {
     const opened = await openSpecFile();
-    if (!opened) return;
-    setLinkedFile(opened.path, opened.source);
-    selectedNode = undefined;
-    autoFit = true;
-    commitDocument(opened.source);
-    showToast(`Opened ${pathFilename(opened.path)}`);
+    if (opened) useOpenedSpec(opened);
+  } catch (error) {
+    showToast(commandError(error).message);
+  }
+}
+
+async function openDroppedSpec(path: string) {
+  try {
+    useOpenedSpec(await openSpecPath(path));
   } catch (error) {
     showToast(commandError(error).message);
   }
@@ -1731,6 +1746,18 @@ window.addEventListener("keydown", (event) => {
     redoDocument();
   }
 });
+
+void getCurrentWebview()
+  .onDragDropEvent((event) => {
+    if (event.payload.type !== "drop") return;
+    const path = specDropPath(event.payload.paths);
+    if (path) {
+      void openDroppedSpec(path);
+    } else {
+      showToast("Drop a spec JSON file");
+    }
+  })
+  .catch((error: unknown) => console.warn("drag-drop listener unavailable", error));
 
 updateMeasurementsButton();
 updateEditorVisibility();

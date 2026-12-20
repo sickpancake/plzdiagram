@@ -70,6 +70,7 @@ export const exportSvg = (source: string, options: DrawingOptions) =>
   invoke<string | null>("export_svg", { source, options });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const openSpecFile = () => invoke<SpecFile | null>("open_spec_file");
+export const openSpecPath = (path: string) => invoke<SpecFile>("open_spec_path", { path });
 export const operatingPoint = (source: string) =>
   invoke<OperatingPointValues>("operating_point", { source });
 export const listExamples = () => invoke<Example[]>("list_examples");
