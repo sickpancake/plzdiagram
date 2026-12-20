@@ -500,7 +500,7 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
 
 
 test("ohmLawText summarizes the circuit calculation", () => {
-  assert.equal(ohmLawText(9, 2000, 0.0045), "9 V ÷ 2 kΩ = 4.5 mA");
+  assert.equal(ohmLawText(9, 2000, 0.0045), "9 V / 2 kΩ = 4.5 mA");
   assert.equal(ohmLawText(0, 2000, 0), undefined);
 });
 

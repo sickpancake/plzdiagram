@@ -67,7 +67,7 @@ export function ohmLawText(
   ) {
     return undefined;
   }
-  return `${measurementText(voltageV, "V")} ÷ ${measurementText(resistanceOhm, "Ω")} = ${measurementText(currentA, "A")}`;
+  return `${measurementText(voltageV, "V")} / ${measurementText(resistanceOhm, "Ω")} = ${measurementText(currentA, "A")}`;
 }
 
 export function wirePotentialText(voltage: number | null | undefined): string {
