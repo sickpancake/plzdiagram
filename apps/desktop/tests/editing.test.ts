@@ -549,6 +549,13 @@ test("updateNodeDetails edits label and properties without changing the input", 
 
 test("property input parsing handles numbers, choices, arrays and deletion", () => {
   assert.deepEqual(parsePropertyInput("470", "nonnegative"), { ok: true, value: 470 });
+  assert.deepEqual(parsePropertyInput("10k", "nonnegative"), { ok: true, value: 10000 });
+  assert.deepEqual(parsePropertyInput("2.2 M", "nonnegative"), { ok: true, value: 2200000 });
+  assert.deepEqual(parsePropertyInput("20m", "positive"), { ok: true, value: 0.02 });
+  const micro = parsePropertyInput("10u", "positive");
+  assert.ok(micro.ok && Math.abs(Number(micro.value) - 0.00001) < 1e-12);
+  const microSign = parsePropertyInput("4.7µ", "positive");
+  assert.ok(microSign.ok && Math.abs(Number(microSign.value) - 0.0000047) < 1e-12);
   assert.deepEqual(parsePropertyInput("red", "choice"), { ok: true, value: "red" });
   assert.deepEqual(parsePropertyInput("R1, R2", "across"), { ok: true, value: ["R1", "R2"] });
   assert.deepEqual(parsePropertyInput("", "positive"), { ok: true, value: undefined });

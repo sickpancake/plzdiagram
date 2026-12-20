@@ -753,11 +753,9 @@ function propertyControl(
       .join("");
     return `<select ${data}>${options}</select>`;
   }
-  if (argument !== "across") {
-    const step = argument === "count" ? "1" : "any";
-    return `<input ${data} type="number" step="${step}" value="${escapeHtml(current)}" />`;
-  }
-  return `<input ${data} inputmode="text" value="${escapeHtml(current)}" />`;
+  const mode = argument === "across" ? "text" : "decimal";
+  const hint = argument === "across" ? "" : ' title="Numbers may use k, M, m, µ/u, n or p suffixes"';
+  return `<input ${data} inputmode="${mode}"${hint} value="${escapeHtml(current)}" />`;
 }
 
 function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): string {

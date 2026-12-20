@@ -556,6 +556,17 @@ export function updateNodeDetails(
   return spec;
 }
 
+
+const ENGINEERING_SUFFIX_EXPONENTS: Record<string, number> = {
+  p: -12,
+  n: -9,
+  u: -6,
+  µ: -6,
+  m: -3,
+  k: 3,
+  M: 6,
+};
+
 export function parsePropertyInput(
   input: string,
   argument: string,
@@ -571,6 +582,17 @@ export function parsePropertyInput(
         .map((item) => item.trim())
         .filter(Boolean),
     };
+  }
+  const suffixed = trimmed.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*([pnuµmkM])$/i);
+  if (suffixed) {
+    const significand = Number(suffixed[1]);
+    const suffix = suffixed[2] === "M" ? "M" : suffixed[2]!.toLowerCase();
+    const exponent = ENGINEERING_SUFFIX_EXPONENTS[suffix];
+    if (Number.isFinite(significand) && exponent !== undefined) {
+      const value = exponent < 0 ? significand / 10 ** -exponent : significand * 10 ** exponent;
+      return { ok: true, value };
+    }
+    return { ok: false };
   }
   const value = Number(trimmed);
   return Number.isFinite(value) ? { ok: true, value } : { ok: false };

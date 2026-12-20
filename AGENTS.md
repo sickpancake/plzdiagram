@@ -52,7 +52,8 @@ Built:
   ammeters, parallel insertion for branch parts and voltmeters (including the measured
   `across` path), ground taps on a chosen pin, parallel branch duplication,
   deletion/rotation/replacement, reference-safe renaming, undo/redo and a component
-  inspector that edits labels and catalog-backed properties and shows nominal
+  inspector that edits labels and catalog-backed properties with engineering-unit suffixes
+  and shows nominal
   DC operating-point values plus whole-circuit power balance and equivalent load
   when the ideal linear circuit can be solved. Optional drawing annotations show those values,
   conventional current direction arrows and voltage-colored wires, and can be
