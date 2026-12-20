@@ -937,6 +937,11 @@ p {
   font-weight: 700;
 }
 
+.wire-hit:hover {
+  stroke: var(--accent);
+  stroke-opacity: 0.28;
+}
+
 polyline.wire-selected:not(.wire-hit) {
   stroke-width: 4px;
   filter: drop-shadow(0 0 2px rgb(115 224 194 / 75%));
