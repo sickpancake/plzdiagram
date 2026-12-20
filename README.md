@@ -39,7 +39,7 @@ diagrams and renders SVG through the same Rust code. The desktop app renders
 electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
 component inspector. It autosaves the open document, inserts or deletes two-pin parts
 in series or parallel, rotates them, edits labels and catalog properties, supports undo/redo,
-and exports SVG, PNG or resolved layout JSON to Downloads. Other layouts, additional domain rules, freeform
+and exports SVG, PNG or resolved layout JSON to Downloads. It can also open a spec JSON file and save the current spec. Other layouts, additional domain rules, freeform
 visual editing and PDF export from the desktop are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 

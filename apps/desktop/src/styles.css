@@ -227,6 +227,7 @@ p {
 
 .editor-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   border-top: 1px solid var(--border);

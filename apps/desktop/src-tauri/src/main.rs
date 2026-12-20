@@ -105,6 +105,11 @@ fn export_svg(app: tauri::AppHandle, source: &str) -> Result<String, CommandErro
 }
 
 #[tauri::command]
+fn export_spec(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
+    write_download(&app, "spec.json", source.as_bytes())
+}
+
+#[tauri::command]
 fn export_png(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
     let layout = resolve_layout(source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
@@ -215,6 +220,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             export_layout,
             export_png,
+            export_spec,
             export_svg,
             list_catalog,
             list_examples,

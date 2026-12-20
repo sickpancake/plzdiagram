@@ -36,6 +36,8 @@ export const exportLayout = (source: string) =>
   invoke<string>("export_layout", { source });
 export const exportPng = (source: string) =>
   invoke<string>("export_png", { source });
+export const exportSpec = (source: string) =>
+  invoke<string>("export_spec", { source });
 export const exportSvg = (source: string) =>
   invoke<string>("export_svg", { source });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");

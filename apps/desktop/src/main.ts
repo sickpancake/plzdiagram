@@ -3,6 +3,7 @@ import {
   commandError,
   exportLayout,
   exportPng,
+  exportSpec,
   exportSvg,
   listCatalog,
   listExamples,
@@ -70,11 +71,14 @@ root.innerHTML = `
           <span class="editor-language">JSON</span>
         </div>
         <div class="editor-toolbar" aria-label="Document actions">
+          <button id="open-button" type="button">Open</button>
+          <button id="save-button" type="button">Save</button>
           <button id="undo-button" type="button" disabled>Undo</button>
           <button id="redo-button" type="button" disabled>Redo</button>
           <button id="format-button" type="button">Format</button>
           <button id="copy-button" type="button">Copy JSON</button>
         </div>
+        <input id="open-file" type="file" accept=".json,application/json" hidden />
         <textarea id="editor" spellcheck="false" aria-label="Diagram JSON editor"></textarea>
         <div class="editor-status">
           <span id="cursor-position">Ln 1, Col 1</span>
@@ -141,6 +145,9 @@ const insertMode = element<HTMLSelectElement>("#insert-mode");
 const addPartButton = element<HTMLButtonElement>("#add-part-button");
 const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
+const openButton = element<HTMLButtonElement>("#open-button");
+const saveButton = element<HTMLButtonElement>("#save-button");
+const openFile = element<HTMLInputElement>("#open-file");
 const undoButton = element<HTMLButtonElement>("#undo-button");
 const redoButton = element<HTMLButtonElement>("#redo-button");
 const renderButton = element<HTMLButtonElement>("#render-button");
@@ -688,9 +695,9 @@ function showToast(message: string) {
   }, 4500);
 }
 
-async function exportDocument(kind: "svg" | "png" | "layout") {
-  const labels = { svg: "SVG", png: "PNG", layout: "Layout JSON" } as const;
-  const exporters = { svg: exportSvg, png: exportPng, layout: exportLayout } as const;
+async function exportDocument(kind: "svg" | "png" | "layout" | "spec") {
+  const labels = { svg: "SVG", png: "PNG", layout: "Layout JSON", spec: "Spec" } as const;
+  const exporters = { svg: exportSvg, png: exportPng, layout: exportLayout, spec: exportSpec } as const;
   try {
     setStatus("Exporting", "working");
     const path = await exporters[kind](editor.value);
@@ -776,6 +783,24 @@ editor.addEventListener("keyup", updateCursor);
 editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
+openButton.addEventListener("click", () => openFile.click());
+saveButton.addEventListener("click", () => void exportDocument("spec"));
+openFile.addEventListener("change", () => {
+  void (async () => {
+    const file = openFile.files?.[0];
+    openFile.value = "";
+    if (!file) return;
+    try {
+      const source = await file.text();
+      selectedNode = undefined;
+      autoFit = true;
+      commitDocument(source);
+      showToast(`Opened ${file.name}`);
+    } catch {
+      showToast(`Cannot open ${file.name}`);
+    }
+  })();
+});
 undoButton.addEventListener("click", undoDocument);
 redoButton.addEventListener("click", redoDocument);
 exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
