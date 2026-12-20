@@ -49,7 +49,7 @@ meter references, edits labels and catalog properties, and shows nominal DC volt
 current and power when the linear circuit can be solved, including a whole-circuit
 power balance. Optional drawing annotations show those values, conventional current
 direction arrows and voltage-colored wires, and can be embedded in SVG, PNG and PDF
-exports. It supports undo/redo,
+exports. Presentation settings can show the document title, increase text size or use high contrast. It supports undo/redo,
 opens spec JSON files in a native picker, tracks unsaved changes, reverts to the
 saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or
 resolved layout JSON through native save dialogs. Other layouts, additional

@@ -15,6 +15,7 @@ import {
   validateSpec,
   type CatalogPart,
   type CommandError,
+  type DrawingOptions,
   type Example,
   type Issue,
   type OperatingPointValues,
@@ -48,6 +49,9 @@ const DOCUMENT_KEY = "plzdiagram.document";
 const DOCUMENT_PATH_KEY = "plzdiagram.documentPath";
 const DOCUMENT_SAVED_SOURCE_KEY = "plzdiagram.documentSavedSource";
 const MEASUREMENTS_KEY = "plzdiagram.measurements";
+const SHOW_TITLE_KEY = "plzdiagram.showTitle";
+const HIGH_CONTRAST_KEY = "plzdiagram.highContrast";
+const LARGE_TEXT_KEY = "plzdiagram.largeText";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing #app");
@@ -216,12 +220,27 @@ let toastTimer: number | undefined;
 let typingTimer: number | undefined;
 let typingSnapshot: string | undefined;
 let zoom = 1;
-let showMeasurements = true;
-try {
-  showMeasurements = localStorage.getItem(MEASUREMENTS_KEY) !== "off";
-} catch {
-  // Persistence is optional.
+function storedBoolean(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === "on";
+  } catch {
+    return fallback;
+  }
 }
+
+function storeBoolean(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? "on" : "off");
+  } catch {
+    // Persistence is optional.
+  }
+}
+
+let showMeasurements = storedBoolean(MEASUREMENTS_KEY, true);
+let showTitle = storedBoolean(SHOW_TITLE_KEY, false);
+let highContrast = storedBoolean(HIGH_CONTRAST_KEY, false);
+let largeText = storedBoolean(LARGE_TEXT_KEY, false);
 let panX = 0;
 let panY = 0;
 let autoFit = true;
@@ -444,6 +463,11 @@ function addHitTargets(svg: SVGSVGElement) {
 }
 
 
+
+function drawingOptions(): DrawingOptions {
+  return { measurements: showMeasurements, showTitle, highContrast, largeText };
+}
+
 function updateMeasurementsButton() {
   measurementsButton.setAttribute("aria-pressed", String(showMeasurements));
   measurementsButton.classList.toggle("active", showMeasurements);
@@ -451,11 +475,7 @@ function updateMeasurementsButton() {
 
 function setMeasurementsVisible(visible: boolean) {
   showMeasurements = visible;
-  try {
-    localStorage.setItem(MEASUREMENTS_KEY, visible ? "on" : "off");
-  } catch {
-    // Persistence is optional.
-  }
+  storeBoolean(MEASUREMENTS_KEY, visible);
   updateMeasurementsButton();
   scheduleRefresh(0);
 }
@@ -797,7 +817,19 @@ function documentSection(): string {
         <span>Title</span>
         <input data-document-title value="${escapeHtml(title)}" placeholder="Untitled circuit" />
       </label>
-      <p class="muted-text">Used for native export filenames.</p>
+      <label class="check-field">
+        <input type="checkbox" data-drawing-option="title" ${showTitle ? "checked" : ""} />
+        <span>Show title in drawing</span>
+      </label>
+      <label class="check-field">
+        <input type="checkbox" data-drawing-option="contrast" ${highContrast ? "checked" : ""} />
+        <span>High contrast</span>
+      </label>
+      <label class="check-field">
+        <input type="checkbox" data-drawing-option="largeText" ${largeText ? "checked" : ""} />
+        <span>Large text</span>
+      </label>
+      <p class="muted-text">Used for the preview and native exports.</p>
     </section>`;
 }
 
@@ -925,7 +957,7 @@ async function refresh() {
 
   const [validation, svg, layout, operating] = await Promise.allSettled([
     validateSpec(source),
-    renderSvg(source, showMeasurements),
+    renderSvg(source, drawingOptions()),
     resolveLayout(source),
     operatingPoint(source),
   ]);
@@ -1115,7 +1147,7 @@ async function exportDocument(kind: "svg" | "png" | "pdf" | "layout") {
     const path =
       kind === "layout"
         ? await exporters[kind](editor.value)
-        : await exporters[kind](editor.value, showMeasurements);
+        : await exporters[kind](editor.value, drawingOptions());
     if (!path) return;
     const filename = path.split(/[\/]/).pop() ?? path;
     showToast(`${labels[kind]} saved as ${filename}`);
@@ -1254,6 +1286,18 @@ inspector.addEventListener("change", (event) => {
   const target = event.target;
   if (target instanceof HTMLInputElement && target.dataset.documentTitle !== undefined) {
     applyDocumentTitle(target);
+  } else if (target instanceof HTMLInputElement && target.dataset.drawingOption !== undefined) {
+    if (target.dataset.drawingOption === "title") {
+      showTitle = target.checked;
+      storeBoolean(SHOW_TITLE_KEY, showTitle);
+    } else if (target.dataset.drawingOption === "contrast") {
+      highContrast = target.checked;
+      storeBoolean(HIGH_CONTRAST_KEY, highContrast);
+    } else if (target.dataset.drawingOption === "largeText") {
+      largeText = target.checked;
+      storeBoolean(LARGE_TEXT_KEY, largeText);
+    }
+    scheduleRefresh(0);
   } else if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
     applyInspectorEdit(target);
   }

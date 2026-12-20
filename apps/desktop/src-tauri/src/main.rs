@@ -2,7 +2,7 @@
 
 use plzdiagram_core::{DiagramSpec, ExportFormat, Issue, ResolvedLayout};
 use plzdiagram_domains::electrical::{NominalStatus, nominal_operating_point};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri_plugin_dialog::DialogExt;
 
@@ -43,9 +43,9 @@ fn validate_spec(source: &str) -> Result<Vec<Issue>, CommandError> {
 }
 
 #[tauri::command]
-fn render_svg(source: &str, measurements: Option<bool>) -> Result<String, CommandError> {
+fn render_svg(source: &str, options: Option<DrawingSettings>) -> Result<String, CommandError> {
     let spec = parse_spec(source)?;
-    let bytes = plzdiagram_domains::render_svg_with_options(&spec, measurement_options(measurements))
+    let bytes = plzdiagram_domains::render_svg_with_options(&spec, drawing_options(options))
         .map_err(|issues| CommandError::issues("render", issues))?;
     String::from_utf8(bytes).map_err(|error| CommandError {
         code: "invalid_svg",
@@ -144,9 +144,22 @@ fn write_export(
 }
 
 
-fn measurement_options(measurements: Option<bool>) -> plzdiagram_export::DrawingOptions<'static> {
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct DrawingSettings {
+    measurements: bool,
+    show_title: bool,
+    high_contrast: bool,
+    large_text: bool,
+}
+
+fn drawing_options(options: Option<DrawingSettings>) -> plzdiagram_export::DrawingOptions<'static> {
+    let options = options.unwrap_or_default();
     plzdiagram_export::DrawingOptions {
-        show_measurements: measurements.unwrap_or(false),
+        show_measurements: options.measurements,
+        show_title: options.show_title,
+        high_contrast: options.high_contrast,
+        large_text: options.large_text,
         ..Default::default()
     }
 }
@@ -155,12 +168,12 @@ fn measurement_options(measurements: Option<bool>) -> plzdiagram_export::Drawing
 async fn export_svg(
     app: tauri::AppHandle,
     source: String,
-    measurements: Option<bool>,
+    options: Option<DrawingSettings>,
 ) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
     let layout = resolve_layout(&source)?;
     let svg = plzdiagram_export::ExportOptions::default()
-        .export_with_options(&layout, ExportFormat::Svg, measurement_options(measurements))
+        .export_with_options(&layout, ExportFormat::Svg, drawing_options(options))
         .map_err(|error| command_error("export_failed", error.to_string()))?;
     write_export(&app, &spec, "svg", &svg)
 }
@@ -295,12 +308,12 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
 async fn export_pdf(
     app: tauri::AppHandle,
     source: String,
-    measurements: Option<bool>,
+    options: Option<DrawingSettings>,
 ) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
     let layout = resolve_layout(&source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
-        .export_with_options(&layout, ExportFormat::Pdf, measurement_options(measurements))
+        .export_with_options(&layout, ExportFormat::Pdf, drawing_options(options))
         .map_err(|error| command_error("export_failed", error.to_string()))?;
     write_export(&app, &spec, "pdf", &bytes)
 }
@@ -309,12 +322,12 @@ async fn export_pdf(
 async fn export_png(
     app: tauri::AppHandle,
     source: String,
-    measurements: Option<bool>,
+    options: Option<DrawingSettings>,
 ) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
     let layout = resolve_layout(&source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
-        .export_with_options(&layout, ExportFormat::Png, measurement_options(measurements))
+        .export_with_options(&layout, ExportFormat::Png, drawing_options(options))
         .map_err(|error| command_error("export_failed", error.to_string()))?;
     write_export(&app, &spec, "png", &bytes)
 }
@@ -504,6 +517,28 @@ mod tests {
         assert!((resistor.current_a.unwrap() - 0.003).abs() < 1e-9);
         assert!((point.supplied_power_w.unwrap() - 0.018).abs() < 1e-9);
         assert!((point.absorbed_power_w.unwrap() - 0.018).abs() < 1e-9);
+    }
+
+
+    #[test]
+    fn drawing_settings_reach_the_renderer() {
+        let example = list_examples()
+            .into_iter()
+            .find(|example| example.id == "voltage-divider")
+            .unwrap();
+        let svg = render_svg(
+            example.source,
+            Some(DrawingSettings {
+                show_title: true,
+                high_contrast: true,
+                large_text: true,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(svg.contains("Equal resistors divide 6 V into two 3 V drops"));
+        assert!(svg.contains(r#"stroke-width="2.25""#));
+        assert!(svg.contains(r#"font-size="14""#));
     }
 
     #[test]

@@ -56,7 +56,8 @@ Built:
   DC operating-point values plus whole-circuit power balance when the ideal
   linear circuit can be solved. Optional drawing annotations show those values,
   conventional current direction arrows and voltage-colored wires, and can be
-  embedded in SVG, PNG and PDF exports.
+  embedded in SVG, PNG and PDF exports. Presentation settings control the document title,
+  text size and contrast in the preview and exports.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
 rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,

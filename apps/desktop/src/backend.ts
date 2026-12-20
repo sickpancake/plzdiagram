@@ -45,6 +45,14 @@ export interface OperatingPointValues {
   absorbedPowerW?: number;
 }
 
+
+export interface DrawingOptions {
+  measurements: boolean;
+  showTitle: boolean;
+  highContrast: boolean;
+  largeText: boolean;
+}
+
 export interface SpecFile {
   path: string;
   source: string;
@@ -52,12 +60,12 @@ export interface SpecFile {
 
 export const exportLayout = (source: string) =>
   invoke<string | null>("export_layout", { source });
-export const exportPdf = (source: string, measurements: boolean) =>
-  invoke<string | null>("export_pdf", { source, measurements });
-export const exportPng = (source: string, measurements: boolean) =>
-  invoke<string | null>("export_png", { source, measurements });
-export const exportSvg = (source: string, measurements: boolean) =>
-  invoke<string | null>("export_svg", { source, measurements });
+export const exportPdf = (source: string, options: DrawingOptions) =>
+  invoke<string | null>("export_pdf", { source, options });
+export const exportPng = (source: string, options: DrawingOptions) =>
+  invoke<string | null>("export_png", { source, options });
+export const exportSvg = (source: string, options: DrawingOptions) =>
+  invoke<string | null>("export_svg", { source, options });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const openSpecFile = () => invoke<SpecFile | null>("open_spec_file");
 export const operatingPoint = (source: string) =>
@@ -65,8 +73,8 @@ export const operatingPoint = (source: string) =>
 export const listExamples = () => invoke<Example[]>("list_examples");
 export const validateSpec = (source: string) =>
   invoke<Issue[]>("validate_spec", { source });
-export const renderSvg = (source: string, measurements: boolean) =>
-  invoke<string>("render_svg", { source, measurements });
+export const renderSvg = (source: string, options: DrawingOptions) =>
+  invoke<string>("render_svg", { source, options });
 export const resolveLayout = (source: string) =>
   invoke<ResolvedLayout>("resolve_layout", { source });
 export const saveSpecFile = (source: string, path?: string) =>
