@@ -33,6 +33,7 @@ import {
   replacePartKind,
   rotatePart,
   updateNodeDetails,
+  updateSpecTitle,
 } from "./editing";
 import { DocumentHistory } from "./history";
 import type { ResolvedLayout } from "./generated/layout";
@@ -694,6 +695,21 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
 }
 
 
+
+function documentSection(): string {
+  if (!latestSpec) return "";
+  const title = latestSpec.title ?? "";
+  return `
+    <section>
+      <h2>Document</h2>
+      <label class="property-field">
+        <span>Title</span>
+        <input data-document-title value="${escapeHtml(title)}" placeholder="Untitled circuit" />
+      </label>
+      <p class="muted-text">Used for native export filenames.</p>
+    </section>`;
+}
+
 function componentPicker(): string {
   if (!latestSpec?.nodes.length) return "";
   const buttons = latestSpec.nodes
@@ -715,7 +731,8 @@ function renderInspector() {
         <strong>Select a component</strong>
         <span>Click a symbol in the preview or choose one below.</span>
       </div>
-      ${componentPicker()}`;
+      ${componentPicker()}
+      ${documentSection()}`;
     return;
   }
   const node = findNode(latestSpec, selectedNode);
@@ -939,6 +956,12 @@ function deleteSelectedPart() {
   replaceDocument(updated);
 }
 
+
+function applyDocumentTitle(target: HTMLInputElement) {
+  if (!latestSpec) return;
+  replaceDocument(updateSpecTitle(latestSpec, target.value));
+}
+
 function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   if (!latestSpec || !selectedNode) return;
   const node = findNode(latestSpec, selectedNode);
@@ -1134,7 +1157,9 @@ inspector.addEventListener("click", (event) => {
 });
 inspector.addEventListener("change", (event) => {
   const target = event.target;
-  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+  if (target instanceof HTMLInputElement && target.dataset.documentTitle !== undefined) {
+    applyDocumentTitle(target);
+  } else if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
     applyInspectorEdit(target);
   }
 });

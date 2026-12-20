@@ -15,6 +15,7 @@ import {
   replacePartKind,
   rotatePart,
   updateNodeDetails,
+  updateSpecTitle,
 } from "../src/editing.ts";
 import type { CatalogPart } from "../src/backend.ts";
 import type { DiagramSpec } from "../src/generated/spec.ts";
@@ -410,6 +411,13 @@ test("rotatePart swaps both pin connections", () => {
   assert.deepEqual(rotated?.edges, [{ from: "B1.positive", to: "R1.b" }]);
   assert.deepEqual(spec.edges, [{ from: "B1.positive", to: "R1.a" }]);
   assert.equal(rotatePart(spec, "missing", catalog), undefined);
+});
+
+
+test("updateSpecTitle sets or clears the document title", () => {
+  const titled = updateSpecTitle(spec, "  Bench supply test  ");
+  assert.equal(titled.title, "Bench supply test");
+  assert.equal(updateSpecTitle(titled, " ").title, undefined);
 });
 
 test("measurementText scales electrical units", () => {

@@ -426,6 +426,18 @@ export function renameNode(
   return spec;
 }
 
+
+export function updateSpecTitle(source: DiagramSpec, title: string): DiagramSpec {
+  const spec = copySpec(source);
+  const trimmed = title.trim();
+  if (trimmed) {
+    spec.title = trimmed;
+  } else {
+    delete spec.title;
+  }
+  return spec;
+}
+
 export function updateNodeDetails(
   source: DiagramSpec,
   id: string,
