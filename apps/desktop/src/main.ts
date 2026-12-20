@@ -111,10 +111,10 @@ root.innerHTML = `
           </div>
           <div class="preview-actions">
             <span id="status-pill" class="status-pill">Starting</span>
-            <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out (-)">−</button>
             <span id="zoom-label" class="zoom-label">100%</span>
-            <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
-            <button id="fit-button" type="button">Fit</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button id="fit-button" type="button" title="Fit diagram (0)">Fit</button>
           </div>
         </div>
         <div id="viewport" class="viewport" aria-label="Interactive circuit canvas">
@@ -1209,6 +1209,25 @@ window.addEventListener("keydown", (event) => {
     if (key === "d") {
       event.preventDefault();
       duplicateSelectedPart();
+      return;
+    }
+    if (key === "escape") {
+      selectNode(undefined);
+      return;
+    }
+    if (key === "+" || key === "=") {
+      event.preventDefault();
+      zoomButton(1.25);
+      return;
+    }
+    if (key === "-" || key === "_") {
+      event.preventDefault();
+      zoomButton(0.8);
+      return;
+    }
+    if (key === "0") {
+      event.preventDefault();
+      fitDiagram();
       return;
     }
   }
