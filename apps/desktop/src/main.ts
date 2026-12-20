@@ -152,6 +152,7 @@ root.innerHTML = `
           <button id="export-png" type="button" title="Save a PNG image">PNG</button>
           <button id="export-pdf" type="button" title="Save a vector PDF">PDF</button>
           <button id="export-layout" type="button" title="Save the resolved layout JSON">JSON</button>
+          <button id="copy-summary" type="button" title="Copy a plain-text circuit summary">Summary</button>
         </div>
       </section>
 
@@ -212,6 +213,7 @@ const exportSvgButton = element<HTMLButtonElement>("#export-svg");
 const exportPngButton = element<HTMLButtonElement>("#export-png");
 const exportPdfButton = element<HTMLButtonElement>("#export-pdf");
 const exportLayoutButton = element<HTMLButtonElement>("#export-layout");
+const copySummaryButton = element<HTMLButtonElement>("#copy-summary");
 const toast = element<HTMLElement>("#toast");
 const viewport = element<HTMLElement>("#viewport");
 const stage = element<HTMLElement>("#stage");
@@ -935,7 +937,6 @@ function circuitOperatingSection(): string {
           <dt>Absorbed</dt><dd>${measurementText(latestOperatingPoint.absorbedPowerW, "W")}</dd>
         </dl>
         ${calculation ? `<p class="circuit-formula">${escapeHtml(calculation)}</p>` : ""}
-        <div class="inspector-actions"><button data-action="copy-summary" type="button">Copy summary</button></div>
         <p class="muted-text">Ideal linear steady state; equivalent load excludes battery internal resistance</p>
       </section>`;
   }
@@ -1023,7 +1024,7 @@ function shortcutSection(): string {
       <summary>Keyboard shortcuts</summary>
       <dl>
         <dt>←/→</dt><dd>Select parts</dd>
-        <dt>W / V</dt><dd>Select wires / values</dd>
+        <dt>W / V / C</dt><dd>Wires / values / copy summary</dd>
         <dt>R / D</dt><dd>Rotate / duplicate</dd>
         <dt>Delete</dt><dd>Delete part</dd>
         <dt>+ / − / 0</dt><dd>Zoom / fit</dd>
@@ -1529,10 +1530,6 @@ inspector.addEventListener("click", (event) => {
     selectNode(choice.dataset.select);
     return;
   }
-  if (target?.closest("[data-action='copy-summary']")) {
-    void copyCircuitSummary();
-    return;
-  }
   if (target?.closest("[data-action='use-nominal']")) useNominalReading();
   if (target?.closest("[data-action='duplicate']")) duplicateSelectedPart();
   if (target?.closest("[data-action='rotate']")) rotateSelectedPart();
@@ -1572,6 +1569,7 @@ exportSvgButton.addEventListener("click", () => void exportDocument("svg"));
 exportPngButton.addEventListener("click", () => void exportDocument("png"));
 exportPdfButton.addEventListener("click", () => void exportDocument("pdf"));
 exportLayoutButton.addEventListener("click", () => void exportDocument("layout"));
+copySummaryButton.addEventListener("click", () => void copyCircuitSummary());
 zoomOut.addEventListener("click", () => zoomButton(1 / 1.25));
 zoomIn.addEventListener("click", () => zoomButton(1.25));
 
@@ -1682,6 +1680,11 @@ window.addEventListener("keydown", (event) => {
     if (key === "v") {
       event.preventDefault();
       setMeasurementsVisible(!showMeasurements);
+      return;
+    }
+    if (key === "c") {
+      event.preventDefault();
+      void copyCircuitSummary();
       return;
     }
     if (key === "+" || key === "=") {
