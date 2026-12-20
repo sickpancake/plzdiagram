@@ -97,7 +97,7 @@ python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py, workspace.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json, electrical/meters.json, series-loop.json, parallel.json and parallel-resistors.json (+ .svg golden files)
+examples/          hello.json, electrical/meters.json, series-loop.json, parallel.json, parallel-resistors.json and loaded-battery.json (+ .svg golden files)
                    broken/: five demo circuits with one mistake each + expected issues
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```

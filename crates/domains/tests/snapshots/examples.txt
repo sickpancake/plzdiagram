@@ -8,6 +8,7 @@ demo/meters.json 0be1f28598c6a08d 972885fe419d2f45
 demo/parallel_bulbs.json d8238124ba2ece01 5302a766cfbeea4b
 demo/series_bulbs.json bcdafda7d8009654 0490998a60fd0b57
 demo/switch_capacitor.json a60b0a315c8471a0 d3782fd8c47d828c
+electrical/loaded-battery.json 17c79e5f16ebe4ab 3c2d474034215a24
 electrical/meters.json 375f52ca142b0fed 5e57d4e3aa14c911
 electrical/parallel-resistors.json fd3ea688f2b73590 9d3e57a01b8eda5a
 electrical/parallel.json 8af0ee414bcdc87e 9e6e7016fb8a99ee

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -44 210 224" width="630" height="672">
+<title>Electrical circuit with battery and resistor</title>
+<desc>The circuit runs from the positive terminal of battery B1 (9 V) through resistor R1 450 Ω to the negative terminal.</desc>
+<rect x="-30" y="-44" width="210" height="224" fill="white"/>
+<g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="0,60 0,0 60,0"/>
+<polyline points="100,0 160,0 160,160 0,160 0,100"/>
+</g>
+<g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="0" y1="60" x2="0" y2="77"/>
+<line x1="0" y1="83" x2="0" y2="100"/>
+<line x1="9" y1="77" x2="-9" y2="77"/>
+<line x1="5" y1="83" x2="-5" y2="83" stroke-width="3"/>
+<path class="polarity" d="M-9 65h4M-7 63v4M-9 95h4" stroke-width="1"/>
+<text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">9 V</text>
+</g>
+<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="60" y1="0" x2="68" y2="0"/>
+<line x1="92" y1="0" x2="100" y2="0"/>
+<polygon points="68,-5 92,-5 92,5 68,5"/>
+<text x="80" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 450 Ω</text>
+</g>
+</svg>

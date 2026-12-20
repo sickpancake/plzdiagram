@@ -423,6 +423,11 @@ fn list_examples() -> Vec<Example> {
             source: include_str!("../../../../examples/electrical/parallel-resistors.json"),
         },
         Example {
+            id: "loaded-battery",
+            title: "Loaded battery",
+            source: include_str!("../../../../examples/electrical/loaded-battery.json"),
+        },
+        Example {
             id: "voltage-divider",
             title: "Voltage divider",
             source: include_str!("../../../../examples/electrical/voltage-divider.json"),
@@ -532,6 +537,20 @@ mod tests {
         assert_eq!(point.load_resistance_ohm, Some(2000.0));
     }
 
+
+    #[test]
+    fn loaded_battery_reports_terminal_voltage_and_external_load() {
+        let example = list_examples()
+            .into_iter()
+            .find(|example| example.id == "loaded-battery")
+            .unwrap();
+        let point = operating_point(example.source.into()).unwrap();
+        assert_eq!(point.status, "complete");
+        assert_eq!(point.load_resistance_ohm, Some(450.0));
+        let battery = point.parts.iter().find(|part| part.id == "B1").unwrap();
+        assert!((battery.voltage_v.unwrap() - 8.1).abs() < 1e-9);
+        assert!((battery.current_a.unwrap() + 0.018).abs() < 1e-9);
+    }
 
     #[test]
     fn drawing_settings_reach_the_renderer() {

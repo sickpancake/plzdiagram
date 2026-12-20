@@ -1,0 +1,32 @@
+{
+  "domain": "electrical",
+  "title": "Loaded battery with internal resistance",
+  "nodes": [
+    {
+      "id": "B1",
+      "type": "battery",
+      "props": {
+        "voltage_v": 9,
+        "internal_resistance_ohm": 50
+      }
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "props": {
+        "resistance_ohm": 450,
+        "power_w": 0.25
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "B1.positive",
+      "to": "R1.a"
+    },
+    {
+      "from": "R1.b",
+      "to": "B1.negative"
+    }
+  ]
+}

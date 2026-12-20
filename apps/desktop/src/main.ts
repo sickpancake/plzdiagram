@@ -818,8 +818,10 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
       </section>`;
   }
   const rows: string[] = [];
+  const props = (node.props ?? {}) as Record<string, unknown>;
   if (values.voltageV !== undefined) {
-    rows.push(`<dt>Voltage</dt><dd>${measurementText(values.voltageV, "V")}</dd>`);
+    const label = node.type === "battery" ? "Terminal voltage" : "Voltage";
+    rows.push(`<dt>${label}</dt><dd>${measurementText(values.voltageV, "V")}</dd>`);
   }
   if (values.currentA !== undefined) {
     const supplied = node.type === "battery" && values.currentA < 0;
@@ -834,11 +836,16 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
       `<dt>${label}</dt><dd>${measurementText(Math.abs(values.voltageV * values.currentA), "W")}</dd>`,
     );
   }
+  const internalResistance = Number(props.internal_resistance_ohm ?? 0);
+  const sourceVoltage = Number(props.voltage_v);
+  const loadedBattery = node.type === "battery" && internalResistance > 0 && Number.isFinite(sourceVoltage);
+  if (loadedBattery) {
+    rows.unshift(`<dt>Ideal source</dt><dd>${measurementText(sourceVoltage, "V")}</dd>`);
+  }
   if (rows.length === 0) return "";
   const steadyState = steadyStateExplanation(node.type);
   const reading = nominalReading(node);
   const readingKey = node.type === "ammeter" ? "reading_a" : node.type === "voltmeter" ? "reading_v" : "";
-  const props = (node.props ?? {}) as Record<string, unknown>;
   const useReading =
     reading !== undefined && props[readingKey] !== reading
       ? `<div class="inspector-actions"><button data-action="use-nominal" type="button">Use nominal reading</button></div>`
@@ -849,6 +856,7 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
       <dl class="detail-grid">${rows.join("")}</dl>
       ${useReading}
       <p class="muted-text">Ideal linear steady state</p>
+      ${loadedBattery ? `<p class="muted-text">Terminal voltage includes the internal-resistance drop.</p>` : ""}
       ${steadyState ? `<p class="muted-text">${steadyState}</p>` : ""}
     </section>`;
 }
@@ -1089,11 +1097,11 @@ function renderInspector() {
         }
       </div>
     </section>
+    ${operatingSection(node)}
     <section>
       <h2>Properties</h2>
       ${propertiesEditor(node)}
     </section>
-    ${operatingSection(node)}
     ${geometry}
   `,
   );

@@ -102,6 +102,7 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 | Parallel LEDs | [JSON](examples/electrical/parallel.json) | [SVG](examples/electrical/parallel.svg) |
 | Parallel resistors | [JSON](examples/electrical/parallel-resistors.json) | [SVG](examples/electrical/parallel-resistors.svg) |
 | Voltage divider | [JSON](examples/electrical/voltage-divider.json) | [SVG](examples/electrical/voltage-divider.svg) |
+| Loaded battery | [JSON](examples/electrical/loaded-battery.json) | [SVG](examples/electrical/loaded-battery.svg) |
 | RC circuit | [JSON](examples/electrical/rc.json) | [SVG](examples/electrical/rc.svg) |
 | Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) |
 
