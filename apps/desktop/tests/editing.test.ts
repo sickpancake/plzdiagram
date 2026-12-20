@@ -424,6 +424,7 @@ test("updateSpecTitle sets or clears the document title", () => {
 
 test("measurementSummary annotates parts and incorrect meter readings", () => {
   assert.equal(measurementSummary("resistor", {}, 3, 0.003), "3 V · 3 mA");
+  assert.equal(measurementSummary("battery", {}, 6, -0.003), "6 V · 3 mA");
   assert.equal(measurementSummary("voltmeter", { reading_v: 3 }, 3, 0), "");
   assert.equal(measurementSummary("voltmeter", { reading_v: 4 }, 3, 0), "nominal 3 V");
   assert.equal(measurementSummary("ammeter", {}, undefined, 0.003), "nominal 3 mA");

@@ -754,11 +754,16 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
     rows.push(`<dt>Voltage</dt><dd>${measurementText(values.voltageV, "V")}</dd>`);
   }
   if (values.currentA !== undefined) {
-    rows.push(`<dt>Current</dt><dd>${measurementText(values.currentA, "A")}</dd>`);
+    const supplied = node.type === "battery" && values.currentA < 0;
+    const current = node.type === "battery" ? Math.abs(values.currentA) : values.currentA;
+    rows.push(
+      `<dt>${supplied ? "Current supplied" : "Current"}</dt><dd>${measurementText(current, "A")}</dd>`,
+    );
   }
   if (values.voltageV !== undefined && values.currentA !== undefined) {
+    const label = node.type === "battery" && values.currentA < 0 ? "Power supplied" : "Power";
     rows.push(
-      `<dt>Power</dt><dd>${measurementText(Math.abs(values.voltageV * values.currentA), "W")}</dd>`,
+      `<dt>${label}</dt><dd>${measurementText(Math.abs(values.voltageV * values.currentA), "W")}</dd>`,
     );
   }
   if (rows.length === 0) return "";

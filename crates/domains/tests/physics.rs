@@ -19,7 +19,11 @@ fn nominal_operating_point_reports_component_voltage_current_and_meter_voltage()
     ));
     let point = nominal_operating_point(&spec);
     assert_eq!(point.status, NominalStatus::Complete);
-    assert_eq!(point.parts.len(), 3);
+    assert_eq!(point.parts.len(), 4);
+
+    let battery = point.parts.iter().find(|part| part.index == 0).unwrap();
+    assert!((battery.voltage_v.unwrap() - 6.0).abs() < 1e-9);
+    assert!((battery.current_a.unwrap() + 0.003).abs() < 1e-9);
 
     let first = point.parts.iter().find(|part| part.index == 1).unwrap();
     assert!((first.voltage_v.unwrap() - 3.0).abs() < 1e-9);

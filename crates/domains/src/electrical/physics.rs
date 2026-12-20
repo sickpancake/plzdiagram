@@ -86,6 +86,7 @@ struct PartState {
 struct Analysis {
     voltages: BTreeMap<usize, f64>,
     parts: BTreeMap<usize, PartState>,
+    battery: Option<PartState>,
 }
 
 enum OperatingPoint {
@@ -178,6 +179,11 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
                 .voltages
                 .insert(circuit.net((battery, 0)), source_voltage);
             analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
+            analysis.battery = Some(PartState {
+                voltage: source_voltage,
+                current: Some(0.0),
+                entry: 0,
+            });
             assign_open(&tree, spec, &circuit, source_voltage, 0.0, &mut analysis);
             return OperatingPoint::Complete { analysis, circuit };
         }
@@ -199,6 +205,11 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         .voltages
         .insert(circuit.net((battery, 0)), terminal_voltage);
     analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
+    analysis.battery = Some(PartState {
+        voltage: terminal_voltage,
+        current: Some(-current),
+        entry: 0,
+    });
     assign(
         &tree,
         spec,
@@ -893,7 +904,12 @@ pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
                 .iter()
                 .enumerate()
                 .filter_map(|(index, node)| {
-                    if let Some(state) = analysis.parts.get(&index) {
+                    let state = if node.kind == "battery" {
+                        analysis.battery
+                    } else {
+                        analysis.parts.get(&index).copied()
+                    };
+                    if let Some(state) = state {
                         let sign = if state.entry == 0 { 1.0 } else { -1.0 };
                         return Some(NominalPartValues {
                             index,

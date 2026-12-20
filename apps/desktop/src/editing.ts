@@ -434,6 +434,12 @@ export function measurementSummary(
   voltageV: number | undefined,
   currentA: number | undefined,
 ): string {
+  if (type === "battery") {
+    const values: string[] = [];
+    if (voltageV !== undefined) values.push(measurementText(voltageV, "V"));
+    if (currentA !== undefined) values.push(measurementText(Math.abs(currentA), "A"));
+    return values.join(" · ");
+  }
   const meterReading =
     type === "ammeter" ? currentA : type === "voltmeter" ? voltageV : undefined;
   if (meterReading !== undefined) {
