@@ -46,7 +46,8 @@ parts or voltmeters across a part in parallel (with the voltmeter `across` path
 filled in), taps a chosen pin with a ground symbol, duplicates branch parts in
 parallel, deletes, rotates or replaces parts, renames them while updating wire and
 meter references, edits labels and catalog properties, and shows nominal DC voltage,
-current and power when the linear circuit can be solved. It supports undo/redo,
+current and power when the linear circuit can be solved, with optional annotations
+on the drawing. It supports undo/redo,
 opens spec JSON files in a native picker, tracks unsaved changes, reverts to the
 saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or
 resolved layout JSON through native save dialogs. Other layouts, additional

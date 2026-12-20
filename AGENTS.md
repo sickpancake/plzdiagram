@@ -53,7 +53,8 @@ Built:
   `across` path), ground taps on a chosen pin, parallel branch duplication,
   deletion/rotation/replacement, reference-safe renaming, undo/redo and a component
   inspector that edits labels and catalog-backed properties and shows nominal
-  DC operating-point values when the ideal linear circuit can be solved.
+  DC operating-point values when the ideal linear circuit can be solved, with
+  optional annotations on the drawing.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
 rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,

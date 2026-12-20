@@ -324,6 +324,13 @@ p {
   padding: 0 9px;
 }
 
+
+#measurements-button.active {
+  border-color: rgb(89 157 255 / 45%);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .zoom-label {
   min-width: 44px;
   color: var(--muted);
@@ -451,6 +458,11 @@ p {
 
 .diagram-svg .part.selected text {
   fill: #0066ff;
+}
+
+
+.diagram-svg .part .measurement {
+  pointer-events: none;
 }
 
 .empty-state {

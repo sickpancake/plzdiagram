@@ -24,6 +24,7 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  measurementSummary,
   measurementText,
   parsePropertyInput,
   propertyDisplayName,
@@ -45,6 +46,7 @@ type IssueItem = Issue & { source: "validation" | "layout" };
 const DOCUMENT_KEY = "plzdiagram.document";
 const DOCUMENT_PATH_KEY = "plzdiagram.documentPath";
 const DOCUMENT_SAVED_SOURCE_KEY = "plzdiagram.documentSavedSource";
+const MEASUREMENTS_KEY = "plzdiagram.measurements";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing #app");
@@ -116,6 +118,7 @@ root.innerHTML = `
             <span id="zoom-label" class="zoom-label">100%</span>
             <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
             <button id="fit-button" type="button" title="Fit diagram (0)">Fit</button>
+            <button id="measurements-button" type="button" title="Show nominal measurements" aria-pressed="true">Values</button>
           </div>
         </div>
         <div id="viewport" class="viewport" aria-label="Interactive circuit canvas">
@@ -184,6 +187,7 @@ const zoomOut = element<HTMLButtonElement>("#zoom-out");
 const zoomIn = element<HTMLButtonElement>("#zoom-in");
 const zoomLabel = element<HTMLElement>("#zoom-label");
 const fitButton = element<HTMLButtonElement>("#fit-button");
+const measurementsButton = element<HTMLButtonElement>("#measurements-button");
 const exportSvgButton = element<HTMLButtonElement>("#export-svg");
 const exportPngButton = element<HTMLButtonElement>("#export-png");
 const exportPdfButton = element<HTMLButtonElement>("#export-pdf");
@@ -211,6 +215,12 @@ let toastTimer: number | undefined;
 let typingTimer: number | undefined;
 let typingSnapshot: string | undefined;
 let zoom = 1;
+let showMeasurements = true;
+try {
+  showMeasurements = localStorage.getItem(MEASUREMENTS_KEY) !== "off";
+} catch {
+  // Persistence is optional.
+}
 let panX = 0;
 let panY = 0;
 let autoFit = true;
@@ -432,6 +442,60 @@ function addHitTargets(svg: SVGSVGElement) {
   }
 }
 
+function annotateMeasurements(svg: SVGSVGElement) {
+  if (!showMeasurements || latestLayout?.geometry.dimension !== "2d") return;
+  const scene = latestLayout.geometry.scene;
+  for (const part of svg.querySelectorAll<SVGGElement>(".part[data-node]")) {
+    const id = part.dataset.node;
+    const node = id && latestSpec ? findNode(latestSpec, id) : undefined;
+    const values = latestOperatingPoint?.parts.find((item) => item.id === id);
+    const placement = id ? scene.nodes[id] : undefined;
+    if (!id || !node || !values || !placement) continue;
+    const text = measurementSummary(
+      node.type,
+      (node.props ?? {}) as Record<string, unknown>,
+      values.voltageV,
+      values.currentA,
+    );
+    if (!text) continue;
+    const labels = part.querySelectorAll<SVGTextElement>(":scope > text");
+    const label = labels[labels.length - 1];
+    if (!label) continue;
+    const horizontal = placement.max[0] - placement.min[0] >= placement.max[1] - placement.min[1];
+    const annotation = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    annotation.setAttribute("x", label.getAttribute("x") ?? "0");
+    const labelY = Number(label.getAttribute("y")) || 0;
+    annotation.setAttribute("y", String(labelY + (horizontal ? -11 : 11)));
+    annotation.setAttribute("text-anchor", label.getAttribute("text-anchor") ?? "middle");
+    annotation.setAttribute("dominant-baseline", "middle");
+    annotation.setAttribute("font-family", "sans-serif");
+    annotation.setAttribute("font-size", "8");
+    annotation.setAttribute("fill", "#555");
+    annotation.setAttribute("stroke", "none");
+    annotation.classList.add("measurement");
+    annotation.textContent = text;
+    part.append(annotation);
+  }
+}
+
+function updateMeasurementsButton() {
+  measurementsButton.setAttribute("aria-pressed", String(showMeasurements));
+  measurementsButton.classList.toggle("active", showMeasurements);
+}
+
+function setMeasurementsVisible(visible: boolean) {
+  showMeasurements = visible;
+  try {
+    localStorage.setItem(MEASUREMENTS_KEY, visible ? "on" : "off");
+  } catch {
+    // Persistence is optional.
+  }
+  updateMeasurementsButton();
+  for (const annotation of stage.querySelectorAll(".measurement")) annotation.remove();
+  const svg = currentSvg();
+  if (svg) annotateMeasurements(svg);
+}
+
 function showSvg(svgText: string) {
   stage.innerHTML = svgText;
   const svg = currentSvg();
@@ -441,6 +505,7 @@ function showSvg(svgText: string) {
   svg.setAttribute("height", String(box.height));
   svg.classList.add("diagram-svg");
   addHitTargets(svg);
+  annotateMeasurements(svg);
   emptyState.hidden = true;
   viewport.classList.remove("is-empty", "has-error");
   if (autoFit) fitDiagram();
@@ -873,6 +938,8 @@ async function refresh() {
     }
   }
 
+  latestLayout = layout.status === "fulfilled" ? layout.value : undefined;
+  latestOperatingPoint = operating.status === "fulfilled" ? operating.value : undefined;
   issueElements(mergeIssues(validationIssues, layoutIssues), errors);
   highlightSelection();
 
@@ -885,8 +952,6 @@ async function refresh() {
     setStatus("Render blocked", "error");
   }
 
-  latestLayout = layout.status === "fulfilled" ? layout.value : undefined;
-  latestOperatingPoint = operating.status === "fulfilled" ? operating.value : undefined;
   renderInspector();
 }
 
@@ -1190,6 +1255,7 @@ formatButton.addEventListener("click", () => {
 copyButton.addEventListener("click", () => void copyJson());
 renderButton.addEventListener("click", () => scheduleRefresh(0));
 fitButton.addEventListener("click", fitDiagram);
+measurementsButton.addEventListener("click", () => setMeasurementsVisible(!showMeasurements));
 exportSvgButton.addEventListener("click", () => void exportDocument("svg"));
 exportPngButton.addEventListener("click", () => void exportDocument("png"));
 exportPdfButton.addEventListener("click", () => void exportDocument("pdf"));
@@ -1319,4 +1385,5 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+updateMeasurementsButton();
 void boot();

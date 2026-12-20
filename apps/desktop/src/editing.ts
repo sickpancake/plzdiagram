@@ -427,6 +427,29 @@ export function renameNode(
 }
 
 
+
+export function measurementSummary(
+  type: string,
+  props: Record<string, unknown> | undefined,
+  voltageV: number | undefined,
+  currentA: number | undefined,
+): string {
+  const meterReading =
+    type === "ammeter" ? currentA : type === "voltmeter" ? voltageV : undefined;
+  if (meterReading !== undefined) {
+    const nominal = Number(meterReading.toPrecision(9));
+    const key = type === "ammeter" ? "reading_a" : "reading_v";
+    if (props?.[key] === nominal) return "";
+    const unit = type === "ammeter" ? "A" : "V";
+    return `nominal ${measurementText(nominal, unit)}`;
+  }
+  if (type === "ammeter" || type === "voltmeter") return "";
+  const values: string[] = [];
+  if (voltageV !== undefined) values.push(measurementText(voltageV, "V"));
+  if (currentA !== undefined) values.push(measurementText(currentA, "A"));
+  return values.join(" · ");
+}
+
 export function updateSpecTitle(source: DiagramSpec, title: string): DiagramSpec {
   const spec = copySpec(source);
   const trimmed = title.trim();
