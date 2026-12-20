@@ -32,7 +32,7 @@ import {
 import { DocumentHistory } from "./history";
 import type { ResolvedLayout } from "./generated/layout";
 import type { DiagramSpec } from "./generated/spec";
-import { counts, displayJson, findNode, formatSpec, parseSpec } from "./spec";
+import { counts, displayJson, findNode, formatSpec, issueRange, parseSpec } from "./spec";
 
 type IssueItem = Issue & { source: "validation" | "layout" };
 
@@ -464,6 +464,15 @@ function revealIssue(issue: IssueItem) {
   const index = match?.[1] === undefined ? undefined : Number(match[1]);
   const node = index === undefined ? undefined : latestSpec?.nodes[index];
   if (node) selectNode(node.id);
+
+  const range = issueRange(editor.value, issue.path);
+  if (!range) return;
+  editor.focus();
+  editor.setSelectionRange(range.start, range.end);
+  const line = editor.value.slice(0, range.start).split("\n").length;
+  const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 18;
+  editor.scrollTop = Math.max(0, (line - 4) * lineHeight);
+  updateCursor();
 }
 
 function selectNode(id: string | undefined) {

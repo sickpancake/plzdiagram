@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { counts, displayJson, findNode, formatSpec, parseSpec } from "../src/spec.ts";
+import { counts, displayJson, findNode, formatSpec, issueRange, parseSpec } from "../src/spec.ts";
 
 const source = JSON.stringify({
   domain: "electrical",
@@ -30,6 +30,23 @@ test("counts and findNode summarize the spec for the GUI", () => {
   assert.equal(findNode(spec, "R1")?.type, "resistor");
   assert.equal(findNode(spec, "missing"), undefined);
   assert.equal(counts(undefined), "No valid spec");
+});
+
+
+test("issueRange finds exact node, property and edge keys in JSON", () => {
+  const pretty = formatSpec(source)!;
+  const node = issueRange(pretty, "/nodes/1");
+  assert.equal(pretty.slice(node?.start, node?.start + 1), "{");
+
+  const type = issueRange(pretty, "/nodes/1/type");
+  assert.equal(pretty.slice(type?.start, type?.end), '"type"');
+
+  const resistance = issueRange(pretty, "/nodes/1/props/resistance_ohm");
+  assert.equal(pretty.slice(resistance?.start, resistance?.end), '"resistance_ohm"');
+
+  const edgeEnd = issueRange(pretty, "/edges/0/to");
+  assert.equal(pretty.slice(edgeEnd?.start, edgeEnd?.end), '"to"');
+  assert.equal(issueRange(pretty, "/nodes/4/type"), undefined);
 });
 
 test("displayJson defaults missing properties to an empty object", () => {

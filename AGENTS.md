@@ -45,7 +45,8 @@ Built:
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that renders electrical circuits through the Rust core, with
-  examples, JSON editing, diagnostics, pan/zoom, autosave, SVG/PNG/PDF/layout export,
+  examples, JSON editing, clickable diagnostics that reveal the exact JSON key, pan/zoom,
+  autosave, SVG/PNG/PDF/layout export,
   native spec open/save, pin-targeted series insertion for branch parts, batteries and
   ammeters, parallel insertion for branch parts and voltmeters (including the measured
   `across` path), ground taps on a chosen pin, deletion/rotation/replacement,
