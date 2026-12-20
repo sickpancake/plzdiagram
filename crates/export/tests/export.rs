@@ -266,9 +266,9 @@ fn parallel_circuit_exports_share_the_resolved_ladder() {
     let options = ExportOptions::default();
     let bytes = options.export(&diagram, Png).unwrap();
     let image = Pixmap::decode_png(&bytes).unwrap();
-    assert_eq!((image.width(), image.height()), (1252, 440));
+    assert_eq!((image.width(), image.height()), (962, 615));
     let pdf = options.export(&diagram, Pdf).unwrap();
-    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 939 330]"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 721.5 461.25]"));
     let json = options.export(&diagram, LayoutJson).unwrap();
     assert_eq!(json, serde_json::to_vec(&diagram).unwrap());
     let svg = options.export(&diagram, Svg).unwrap();

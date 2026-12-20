@@ -53,5 +53,31 @@ Connected wires form one net, including branches at shared pins.
 
 In the example, shorten `across` to `["R1"]` while leaving the leads in place.
 The CLI reports `not_parallel` at `/nodes/4/props/across`. Move
-`V1.negative` to `R1.b` to measure just R1. These checks verify local
-connectivity and do not calculate current or voltage.
+`V1.negative` to `R1.b` to measure just R1.
+
+## Nominal DC checks
+
+After meter wiring, Rust solves the nominal DC steady state of a single-battery
+series-parallel circuit when enough values are present. Ideal wires have no
+resistance. A closed switch and an ideal inductor have none either, an open
+switch or capacitor is an open circuit, meters use their stated internal or
+input resistance, and a lamp can use `resistance_ohm` or the resistance implied
+by `voltage_v` and `power_w`. Unknown parts, nonlinear diodes, multiple
+batteries and unsupported topologies skip the exact calculation rather than
+guessing.
+
+When the circuit can be solved, the validator compares `reading_a` and
+`reading_v` with the nominal current or probe voltage, checks meter ranges,
+resistor power, capacitor voltage and lamp voltage, and reports
+`incorrect_reading`, `meter_out_of_range` or `exceeds_component_rating`.
+It also rejects zero-resistance battery shorts (`short_circuit`). These are
+nominal textbook checks, not transient or SPICE simulation: capacitor charging,
+inductor current ramps, component tolerances, temperature and measurement noise
+are outside the model.
+
+Diodes and LEDs are nonlinear, so the validator does not calculate their exact
+current. It does reject unsafe wiring that is clearly wrong independent of the
+exact current: a forward diode or LED with no series current-limiting part
+(`missing_current_limit`) and parallel diode or LED branches sharing one
+limiter (`unbalanced_parallel_diodes`). Give each parallel branch its own
+series resistor.

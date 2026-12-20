@@ -88,6 +88,12 @@ def test_every_component_accepts_its_documented_arguments():
                 meter = next(n for n in spec["nodes"] if n["type"] == kind)
                 if kind == "voltmeter":
                     props["across"] = ["R1", "R2"]
+                    props["range_v"] = 10
+                    props["reading_v"] = 9
+                    ammeter = next(n for n in spec["nodes"] if n["type"] == "ammeter")
+                    ammeter["props"]["range_a"] = 10
+                else:
+                    props["reading_a"] = 9 / 301
                 meter["props"] = props
             SCHEMA.validate(spec)
             assert validate(json.dumps(spec)) == [], kind

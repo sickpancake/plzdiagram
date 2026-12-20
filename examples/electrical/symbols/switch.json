@@ -1,14 +1,16 @@
 {
   "domain": "electrical",
-  "title": "Open and closed switches in series",
+  "title": "Open and closed switches in series with a load",
   "nodes": [
     {"id": "B1", "type": "battery", "label": "9 V", "props": {"voltage_v": 9}},
     {"id": "S1", "type": "switch", "label": "S1 open", "props": {"state": "open"}},
-    {"id": "S2", "type": "switch", "label": "S2 closed", "props": {"state": "closed"}}
+    {"id": "S2", "type": "switch", "label": "S2 closed", "props": {"state": "closed"}},
+    {"id": "R1", "type": "resistor", "label": "R1 470 Ω", "props": {"resistance_ohm": 470}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "S1.a"},
     {"from": "S1.b", "to": "S2.b"},
-    {"from": "S2.a", "to": "B1.negative"}
+    {"from": "S2.a", "to": "R1.a"},
+    {"from": "R1.b", "to": "B1.negative"}
   ]
 }

@@ -41,27 +41,30 @@ points match the corresponding entries in `geometry.scene.nodes`.
 
 ## Reduce parallel branches
 
-![A resistor feeds two LED branches between horizontal rails. The dots show where current can divide and recombine.](../examples/electrical/parallel.svg)
+![Two LED branches with their own resistors between horizontal rails. The dots show where current can divide and recombine.](../examples/electrical/parallel.svg)
 
-The [parallel example](../examples/electrical/parallel.json) has five
-wires but only three nets.
+The [parallel example](../examples/electrical/parallel.json) has six
+wires and four nets.
 
 | Net | Pins on the net |
 | --- | --- |
-| Supply | B1.positive, R1.a |
-| After the resistor | R1.b, D1.anode, D2.anode |
+| Supply | B1.positive, R1.a, R2.a |
+| Red branch midpoint | R1.b, D1.anode |
+| Green branch midpoint | R2.b, D2.anode |
 | Return | D1.cathode, D2.cathode, B1.negative |
 
-The two LEDs share both end nets. The engine combines them into one
-parallel block. That block and the resistor share a net with no other
-load attached, so the engine joins them in series. This leaves one tree
-spanning the battery terminals.
+Each resistor and LED pair shares a midpoint net with no other load
+attached, so the engine joins each pair in series. The two series branches
+share the supply and return nets, so the engine combines them into one
+parallel block spanning the battery terminals.
 
 ```text
-Series
-├── R1
-└── Parallel
-    ├── D1
+Parallel
+├── Series
+│   ├── R1
+│   └── D1
+└── Series
+    ├── R2
     └── D2
 ```
 

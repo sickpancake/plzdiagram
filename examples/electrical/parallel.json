@@ -1,17 +1,19 @@
 {
   "domain": "electrical",
-  "title": "Two LEDs in parallel behind one resistor",
+  "title": "Two LEDs in parallel with branch resistors",
   "nodes": [
     {"id": "B1", "type": "battery",  "label": "9 V",   "props": {"voltage_v": 9}},
-    {"id": "R1", "type": "resistor", "label": "220 Ω", "props": {"resistance_ohm": 220}},
+    {"id": "R1", "type": "resistor", "label": "470 Ω", "props": {"resistance_ohm": 470}},
     {"id": "D1", "type": "led",      "label": "Red",   "props": {"color": "red"}},
-    {"id": "D2", "type": "led",      "label": "Green", "props": {"color": "green"}}
+    {"id": "D2", "type": "led",      "label": "Green", "props": {"color": "green"}},
+    {"id": "R2", "type": "resistor", "label": "470 Ω", "props": {"resistance_ohm": 470}}
   ],
   "edges": [
     {"from": "B1.positive", "to": "R1.a"},
     {"from": "R1.b", "to": "D1.anode"},
-    {"from": "R1.b", "to": "D2.anode"},
     {"from": "D1.cathode", "to": "B1.negative"},
+    {"from": "B1.positive", "to": "R2.a"},
+    {"from": "R2.b", "to": "D2.anode"},
     {"from": "D2.cathode", "to": "B1.negative"}
   ]
 }

@@ -32,7 +32,8 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs, missing node references and electrical pins, properties and meter wiring.
+duplicate node IDs, missing node references and electrical pins, properties,
+meter wiring and nominal DC circuit checks.
 The desktop project builds a minimal window. The Rust core can lay out electrical
 series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
 diagrams and renders SVG through the same Rust code; the desktop app does not render yet. Other layouts, additional domain rules, viewer
@@ -98,7 +99,8 @@ limits and generated examples.
 For multiple batteries, the first battery in node order anchors the left side.
 Grounding a battery’s negative pin selects it as the reference instead.
 Additional batteries can sit in series or in parallel. Their pin connections
-set their orientation. The renderer does not simulate current or voltage.
+set their orientation. The validator makes nominal DC steady-state checks when
+enough values are present; it is not a transient or SPICE simulator.
 
 ### Python library and CLI
 

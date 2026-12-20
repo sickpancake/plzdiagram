@@ -32,7 +32,7 @@ type Point = [f64; 2];
 /// A pin as (node index, catalog port index or anonymous box end).
 type Pin = (usize, usize);
 
-struct Circuit {
+pub(super) struct Circuit {
     ports: Vec<&'static [String]>,
     /// The two pins of each spec edge, `from` first.
     wires: Vec<[Pin; 2]>,
@@ -42,14 +42,14 @@ struct Circuit {
 }
 
 impl Circuit {
-    fn net(&self, (node, port): Pin) -> usize {
+    pub(super) fn net(&self, (node, port): Pin) -> usize {
         self.nets[2 * node + port]
     }
 }
 
 /// A two-terminal block of parts, oriented from its first net to its second.
 #[derive(Clone)]
-enum Tree {
+pub(super) enum Tree {
     /// A part and its port on the block's first net.
     Part(usize, usize),
     Series(Vec<Tree>),
@@ -207,7 +207,7 @@ fn unsupported(path: String, message: String, fix: &str) -> Issue {
 }
 
 /// Resolve every wire to two catalog pins, check each pin has a wire, and group pins into nets.
-fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
+pub(super) fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
     let mut issues = Vec::new();
     let (mut ports, mut batteries) = (Vec::new(), Vec::new());
     for (i, node) in spec.nodes.iter().enumerate() {
@@ -381,7 +381,7 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
 type Link = ([usize; 2], Tree);
 
 /// Merge parts in series and in parallel until one block joins the battery's two nets.
-fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
+pub(super) fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
     let battery = circuit.battery;
     let ends = |node: usize| [circuit.net((node, 0)), circuit.net((node, 1))];
     let [pos, neg] = ends(battery);
@@ -888,9 +888,9 @@ mod tests {
         ))
         .unwrap();
         let circuit = connect(&spec).unwrap();
-        let incomplete = Tree::Series(vec![
-            Tree::Part(1, 0),
-            Tree::Parallel(vec![Tree::Part(2, 0)]),
+        let incomplete = Tree::Parallel(vec![
+            Tree::Series(vec![Tree::Part(1, 0), Tree::Part(2, 0)]),
+            Tree::Series(vec![Tree::Part(4, 0)]),
         ]);
         let issue = place(&spec, &circuit, &incomplete).unwrap_err();
         assert_eq!(issue.code, "unsupported_topology");

@@ -1,5 +1,6 @@
 //! Electrical input checks. Layout is still independent of validation.
 pub mod catalog;
+mod physics;
 mod topology;
 pub use catalog::CATALOG;
 use plzdiagram_core::{DiagramSpec, Issue, Node};
@@ -69,6 +70,9 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
     }
     if issues.is_empty() {
         topology::check(spec, issues);
+    }
+    if issues.is_empty() {
+        physics::check(spec, issues);
     }
 }
 
