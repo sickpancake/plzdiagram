@@ -242,6 +242,10 @@ struct OperatingPartValues {
 struct OperatingPointValues {
     status: &'static str,
     parts: Vec<OperatingPartValues>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    supplied_power_w: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    absorbed_power_w: Option<f64>,
 }
 
 #[tauri::command]
@@ -264,7 +268,27 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
             })
         })
         .collect();
-    Ok(OperatingPointValues { status, parts })
+    let mut supplied_power_w = 0.0;
+    let mut absorbed_power_w = 0.0;
+    if point.status == NominalStatus::Complete {
+        for part in &point.parts {
+            if let (Some(voltage), Some(current)) = (part.voltage_v, part.current_a) {
+                let power = voltage * current;
+                if power < 0.0 {
+                    supplied_power_w -= power;
+                } else {
+                    absorbed_power_w += power;
+                }
+            }
+        }
+    }
+    let power = (point.status == NominalStatus::Complete).then_some((supplied_power_w, absorbed_power_w));
+    Ok(OperatingPointValues {
+        status,
+        parts,
+        supplied_power_w: power.map(|(supplied, _)| supplied),
+        absorbed_power_w: power.map(|(_, absorbed)| absorbed),
+    })
 }
 
 #[tauri::command]
@@ -478,6 +502,8 @@ mod tests {
         let resistor = point.parts.iter().find(|part| part.id == "R1").unwrap();
         assert!((resistor.voltage_v.unwrap() - 3.0).abs() < 1e-9);
         assert!((resistor.current_a.unwrap() - 0.003).abs() < 1e-9);
+        assert!((point.supplied_power_w.unwrap() - 0.018).abs() < 1e-9);
+        assert!((point.absorbed_power_w.unwrap() - 0.018).abs() < 1e-9);
     }
 
     #[test]

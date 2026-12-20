@@ -41,6 +41,8 @@ export interface OperatingPartValues {
 export interface OperatingPointValues {
   status: "incomplete" | "short" | "complete";
   parts: OperatingPartValues[];
+  suppliedPowerW?: number;
+  absorbedPowerW?: number;
 }
 
 export interface SpecFile {

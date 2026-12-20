@@ -756,6 +756,37 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
 
 
 
+
+function circuitOperatingSection(): string {
+  if (!latestOperatingPoint || !latestSpec?.nodes.length) return "";
+  if (latestOperatingPoint.status === "complete") {
+    if (
+      latestOperatingPoint.suppliedPowerW === undefined ||
+      latestOperatingPoint.absorbedPowerW === undefined
+    ) {
+      return "";
+    }
+    return `
+      <section>
+        <h2>Circuit power</h2>
+        <dl class="detail-grid">
+          <dt>Supplied</dt><dd>${measurementText(latestOperatingPoint.suppliedPowerW, "W")}</dd>
+          <dt>Absorbed</dt><dd>${measurementText(latestOperatingPoint.absorbedPowerW, "W")}</dd>
+        </dl>
+        <p class="muted-text">Ideal linear steady state</p>
+      </section>`;
+  }
+  const reason =
+    latestOperatingPoint.status === "short"
+      ? "Nominal power is unavailable because the ideal circuit shorts its battery."
+      : "Nominal power is unavailable for this nonlinear, incomplete or unsupported circuit.";
+  return `
+    <section>
+      <h2>Circuit power</h2>
+      <p class="muted-text">${reason}</p>
+    </section>`;
+}
+
 function documentSection(): string {
   if (!latestSpec) return "";
   const title = latestSpec.title ?? "";
@@ -791,6 +822,7 @@ function renderInspector() {
         <strong>Select a component</strong>
         <span>Click a symbol in the preview or choose one below.</span>
       </div>
+      ${circuitOperatingSection()}
       ${componentPicker()}
       ${documentSection()}`;
     return;
