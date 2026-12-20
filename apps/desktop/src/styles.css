@@ -871,6 +871,15 @@ p {
   color: var(--text);
 }
 
+
+.workspace.editor-collapsed {
+  grid-template-columns: minmax(360px, 1fr) minmax(265px, 22%);
+}
+
+.workspace.editor-collapsed .editor-panel {
+  display: none;
+}
+
 @media (max-width: 1100px) {
   .topbar {
     gap: 10px;

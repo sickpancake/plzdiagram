@@ -53,6 +53,7 @@ const MEASUREMENTS_KEY = "plzdiagram.measurements";
 const SHOW_TITLE_KEY = "plzdiagram.showTitle";
 const HIGH_CONTRAST_KEY = "plzdiagram.highContrast";
 const LARGE_TEXT_KEY = "plzdiagram.largeText";
+const EDITOR_VISIBLE_KEY = "plzdiagram.editorVisible";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing #app");
@@ -71,6 +72,7 @@ root.innerHTML = `
         <span>Example</span>
         <select id="example-select" aria-label="Load example"></select>
       </label>
+      <button id="editor-toggle" type="button" title="Show or hide the JSON editor (Ctrl/⌘+B)" aria-pressed="true">JSON</button>
       <div class="top-actions">
         <select id="part-select" aria-label="Component to insert"></select>
         <select id="insert-mode" aria-label="Insertion mode">
@@ -170,6 +172,8 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 const editor = element<HTMLTextAreaElement>("#editor");
+const editorToggle = element<HTMLButtonElement>("#editor-toggle");
+const workspace = element<HTMLElement>(".workspace");
 const exampleSelect = element<HTMLSelectElement>("#example-select");
 const partSelect = element<HTMLSelectElement>("#part-select");
 const insertMode = element<HTMLSelectElement>("#insert-mode");
@@ -242,6 +246,7 @@ let showMeasurements = storedBoolean(MEASUREMENTS_KEY, true);
 let showTitle = storedBoolean(SHOW_TITLE_KEY, false);
 let highContrast = storedBoolean(HIGH_CONTRAST_KEY, false);
 let largeText = storedBoolean(LARGE_TEXT_KEY, false);
+let editorVisible = storedBoolean(EDITOR_VISIBLE_KEY, true);
 let panX = 0;
 let panY = 0;
 let autoFit = true;
@@ -483,6 +488,20 @@ function addHitTargets(svg: SVGSVGElement) {
 }
 
 
+
+
+function updateEditorVisibility() {
+  workspace.classList.toggle("editor-collapsed", !editorVisible);
+  editorToggle.setAttribute("aria-pressed", String(editorVisible));
+  editorToggle.classList.toggle("active", editorVisible);
+}
+
+function setEditorVisible(visible: boolean) {
+  editorVisible = visible;
+  storeBoolean(EDITOR_VISIBLE_KEY, editorVisible);
+  updateEditorVisibility();
+  if (autoFit) fitDiagram();
+}
 
 function drawingOptions(): DrawingOptions {
   return { measurements: showMeasurements, showTitle, highContrast, largeText };
@@ -1322,6 +1341,7 @@ inspector.addEventListener("change", (event) => {
     applyInspectorEdit(target);
   }
 });
+editorToggle.addEventListener("click", () => setEditorVisible(!editorVisible));
 formatButton.addEventListener("click", () => {
   const formatted = formatSpec(editor.value);
   if (!formatted) return;
@@ -1456,6 +1476,11 @@ window.addEventListener("keydown", (event) => {
     }
   }
   if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+  if (key === "b" && !event.shiftKey) {
+    event.preventDefault();
+    setEditorVisible(!editorVisible);
+    return;
+  }
   if (key === "s") {
     event.preventDefault();
     void saveDocumentFile(event.shiftKey);
@@ -1480,4 +1505,5 @@ window.addEventListener("keydown", (event) => {
 });
 
 updateMeasurementsButton();
+updateEditorVisibility();
 void boot();

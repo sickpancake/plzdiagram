@@ -58,7 +58,7 @@ Built:
   conventional current direction arrows and voltage-colored wires, and can be
   embedded in SVG, PNG and PDF exports. Presentation settings control the document title,
   text size and contrast in the preview and exports. Inserted parts receive sensible editable
-  starting values. Clicking a preview wire reports its exact nominal potential.
+  starting values. The JSON editor can collapse for a larger canvas, and clicking a preview wire reports its exact nominal potential.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
 rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
