@@ -30,6 +30,7 @@ import {
   parsePropertyInput,
   propertyDisplayName,
   propertyInputValue,
+  quickFixForIssue,
   removePart,
   renameNode,
   replacePartKind,
@@ -590,9 +591,11 @@ function issueElements(items: IssueItem[], errors: CommandError[]) {
   }
 
   for (const item of items) {
+    const card = document.createElement("div");
+    card.className = "issue-card";
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "issue-card";
+    button.className = "issue-open";
     button.innerHTML = `
       <span class="issue-meta"><strong>${escapeHtml(item.code)}</strong><code>${escapeHtml(item.path)}</code></span>
       <span class="issue-message">${escapeHtml(item.message)}</span>
@@ -600,7 +603,18 @@ function issueElements(items: IssueItem[], errors: CommandError[]) {
       <span class="issue-source">${item.source === "validation" ? "Validation" : "Layout"}</span>
     `;
     button.addEventListener("click", () => revealIssue(item));
-    issuesElement.append(button);
+    card.append(button);
+
+    const fix = quickFixForIssue(item, latestSpec);
+    if (fix) {
+      const fixButton = document.createElement("button");
+      fixButton.type = "button";
+      fixButton.className = "issue-fix";
+      fixButton.textContent = fix.label;
+      fixButton.addEventListener("click", () => applyIssueQuickFix(fix));
+      card.append(fixButton);
+    }
+    issuesElement.append(card);
   }
 }
 
@@ -1095,16 +1109,32 @@ function rotateSelectedPart() {
 }
 
 
-function useNominalReading() {
-  if (!latestSpec || !selectedNode) return;
-  const node = findNode(latestSpec, selectedNode);
+function useNominalReading(nodeId = selectedNode) {
+  if (!latestSpec || !nodeId) return;
+  const node = findNode(latestSpec, nodeId);
   const reading = node ? nominalReading(node) : undefined;
   if (!node || reading === undefined) return;
   const key = node.type === "ammeter" ? "reading_a" : node.type === "voltmeter" ? "reading_v" : "";
   if (!key) return;
   const props = { ...((node.props ?? {}) as Record<string, unknown>) };
   props[key] = reading;
-  replaceDocument(updateNodeDetails(latestSpec, selectedNode, node.label ?? undefined, props));
+  replaceDocument(updateNodeDetails(latestSpec, nodeId, node.label ?? undefined, props));
+}
+
+function applyIssueQuickFix(fix: NonNullable<ReturnType<typeof quickFixForIssue>>) {
+  if (!latestSpec) return;
+  if (fix.action === "nominal-reading") {
+    useNominalReading(fix.nodeId);
+    return;
+  }
+  const updated = replacePartKind(latestSpec, fix.nodeId, fix.kind, catalog);
+  if (!updated) {
+    setStatus(`Cannot use ${fix.kind} here`, "error");
+    return;
+  }
+  selectedNode = fix.nodeId;
+  autoFit = true;
+  replaceDocument(updated);
 }
 
 function deleteSelectedPart() {

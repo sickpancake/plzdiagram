@@ -49,7 +49,7 @@ meter references, edits labels and catalog properties, and shows nominal DC volt
 current and power when the linear circuit can be solved, including a whole-circuit
 power balance. Optional drawing annotations show those values, conventional current
 direction arrows and voltage-colored wires, and can be embedded in SVG, PNG and PDF
-exports. Clicking a preview wire reports its exact nominal potential. Presentation
+exports. Clicking a preview wire reports its exact nominal potential, and common validation findings offer one-click repairs. Presentation
 settings can show the document title, increase text size or use high contrast. It
 inserts parts with sensible editable starting values and supports undo/redo,
 opens spec JSON files in a native picker, tracks unsaved changes, reverts to the

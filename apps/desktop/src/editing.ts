@@ -1,4 +1,4 @@
-import type { CatalogPart } from "./backend";
+import type { CatalogPart, Issue } from "./backend";
 import type { DiagramSpec } from "./generated/spec";
 
 const PREFIXES: Record<string, string> = {
@@ -133,6 +133,25 @@ const INSERTION_PROPS: Record<string, Record<string, unknown>> = {
 
 function insertionProps(kind: string): Record<string, unknown> {
   return { ...(INSERTION_PROPS[kind] ?? {}) };
+}
+
+
+export type IssueQuickFix =
+  | { action: "nominal-reading"; nodeId: string; label: string }
+  | { action: "replace-kind"; nodeId: string; kind: string; label: string };
+
+export function quickFixForIssue(issue: Issue, spec: DiagramSpec | undefined): IssueQuickFix | undefined {
+  const index = issue.path.match(/^\/nodes\/(\d+)/)?.[1];
+  const node = index === undefined ? undefined : spec?.nodes[Number(index)];
+  if (!node) return undefined;
+  if (issue.code === "incorrect_reading" && (node.type === "ammeter" || node.type === "voltmeter")) {
+    return { action: "nominal-reading", nodeId: node.id, label: "Use nominal reading" };
+  }
+  if (issue.code === "unknown_component") {
+    const kind = issue.hint.match(/Did you mean '([^']+)'/)?.[1];
+    if (kind) return { action: "replace-kind", nodeId: node.id, kind, label: `Use ${kind}` };
+  }
+  return undefined;
 }
 
 export function insertSeriesPart(
@@ -419,7 +438,7 @@ export function replacePartKind(
   if (
     !node ||
     node.type === newKind ||
-    oldPart?.ports.length !== 2 ||
+    (oldPart && oldPart.ports.length !== 2) ||
     newPart?.ports.length !== 2
   ) {
     return undefined;
@@ -429,14 +448,17 @@ export function replacePartKind(
   const editNode = spec.nodes.find((item) => item.id === id)!;
   editNode.type = newKind;
   const allowedProps = new Set(newPart.properties.map((property) => property.name));
-  editNode.props = Object.fromEntries(
-    Object.entries((editNode.props ?? {}) as Record<string, unknown>).filter(([name]) =>
-      allowedProps.has(name),
+  editNode.props = {
+    ...insertionProps(newKind),
+    ...Object.fromEntries(
+      Object.entries((editNode.props ?? {}) as Record<string, unknown>).filter(([name]) =>
+        allowedProps.has(name),
+      ),
     ),
-  );
+  };
 
   const portMap = new Map(
-    oldPart.ports.map((port, index) => [`${id}.${port}`, `${id}.${newPart.ports[index]}`]),
+    (oldPart?.ports ?? []).map((port, index) => [`${id}.${port}`, `${id}.${newPart.ports[index]}`]),
   );
   for (const edge of spec.edges ?? []) {
     edge.from = portMap.get(edge.from) ?? edge.from;

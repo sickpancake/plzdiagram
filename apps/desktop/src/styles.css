@@ -590,6 +590,36 @@ p {
   text-align: left;
 }
 
+
+.issue-open {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex-direction: column;
+  gap: 7px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.issue-open:hover,
+.issue-open:active {
+  border-color: transparent;
+  background: transparent;
+  transform: none;
+}
+
+.issue-fix {
+  align-self: flex-start;
+  min-height: 26px;
+  padding: 0 9px;
+  border-color: rgb(115 224 194 / 34%);
+  color: var(--accent);
+  font-size: 11px;
+}
+
 .issue-meta {
   display: flex;
   align-items: center;

@@ -11,6 +11,7 @@ import {
   parsePropertyInput,
   propertyDisplayName,
   propertyInputValue,
+  quickFixForIssue,
   removePart,
   renameNode,
   replacePartKind,
@@ -28,7 +29,10 @@ const catalog: CatalogPart[] = [
   {
     kind: "resistor",
     ports: ["a", "b"],
-    properties: [{ name: "resistance_ohm", argument: "nonnegative", choices: [] }],
+    properties: [
+      { name: "resistance_ohm", argument: "nonnegative", choices: [] },
+      { name: "power_w", argument: "positive", choices: [] },
+    ],
   },
   {
     kind: "lamp",
@@ -375,7 +379,7 @@ test("replacePartKind remaps pins by position and keeps shared properties", () =
   };
   const replaced = replacePartKind(source, "LA1", "resistor", catalog);
   assert.equal(replaced?.nodes[1]?.type, "resistor");
-  assert.deepEqual(replaced?.nodes[1]?.props, { resistance_ohm: 12 });
+  assert.deepEqual(replaced?.nodes[1]?.props, { resistance_ohm: 12, power_w: 3 });
   assert.deepEqual(replaced?.edges, [{ from: "B1.positive", to: "LA1.a" }]);
 
   const polar = replacePartKind(source, "LA1", "led", catalog);
@@ -432,6 +436,50 @@ test("updateSpecTitle sets or clears the document title", () => {
 
 
 
+
+
+test("quickFixForIssue offers meter and unknown-component repairs", () => {
+  const meter: DiagramSpec = {
+    domain: "electrical",
+    nodes: [{ id: "V1", type: "voltmeter" }],
+  };
+  assert.deepEqual(
+    quickFixForIssue(
+      { code: "incorrect_reading", path: "/nodes/0/props/reading_v", message: "", hint: "" },
+      meter,
+    ),
+    { action: "nominal-reading", nodeId: "V1", label: "Use nominal reading" },
+  );
+
+  const unknown: DiagramSpec = {
+    domain: "electrical",
+    nodes: [{ id: "R1", type: "resistence" }],
+  };
+  assert.deepEqual(
+    quickFixForIssue(
+      {
+        code: "unknown_component",
+        path: "/nodes/0/type",
+        message: "",
+        hint: "Did you mean 'resistor'? Otherwise choose one of many parts.",
+      },
+      unknown,
+    ),
+    { action: "replace-kind", nodeId: "R1", kind: "resistor", label: "Use resistor" },
+  );
+});
+
+test("replacePartKind can repair an unknown component with useful defaults", () => {
+  const source: DiagramSpec = {
+    domain: "electrical",
+    nodes: [{ id: "R1", type: "resistence" }],
+    edges: [{ from: "R1.a", to: "R1.b" }],
+  };
+  const replaced = replacePartKind(source, "R1", "resistor", catalog);
+  assert.equal(replaced?.nodes[0]?.type, "resistor");
+  assert.deepEqual(replaced?.nodes[0]?.props, { resistance_ohm: 1000, power_w: 0.25 });
+  assert.deepEqual(replaced?.edges, [{ from: "R1.a", to: "R1.b" }]);
+});
 
 test("wirePotentialText explains known and unavailable potentials", () => {
   assert.equal(wirePotentialText(0.003), "Nominal wire potential 3 mV");
