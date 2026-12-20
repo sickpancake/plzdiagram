@@ -34,6 +34,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
 } from "./editing";
@@ -822,6 +823,7 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
     );
   }
   if (rows.length === 0) return "";
+  const steadyState = steadyStateExplanation(node.type);
   const reading = nominalReading(node);
   const readingKey = node.type === "ammeter" ? "reading_a" : node.type === "voltmeter" ? "reading_v" : "";
   const props = (node.props ?? {}) as Record<string, unknown>;
@@ -835,6 +837,7 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
       <dl class="detail-grid">${rows.join("")}</dl>
       ${useReading}
       <p class="muted-text">Ideal linear steady state</p>
+      ${steadyState ? `<p class="muted-text">${steadyState}</p>` : ""}
     </section>`;
 }
 

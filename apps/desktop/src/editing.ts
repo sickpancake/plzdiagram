@@ -48,6 +48,17 @@ export function propertyDisplayName(name: string): string {
 }
 
 
+
+export function steadyStateExplanation(type: string): string | undefined {
+  if (type === "capacitor") {
+    return "An ideal capacitor is an open circuit in DC steady state; these are final values, not the charging transient.";
+  }
+  if (type === "inductor") {
+    return "An ideal inductor is a short circuit in DC steady state; these are final values, not the starting transient.";
+  }
+  return undefined;
+}
+
 export function measurementText(value: number, unit: string): string {
   const magnitude = Math.abs(value);
   const [scaled, prefix] =

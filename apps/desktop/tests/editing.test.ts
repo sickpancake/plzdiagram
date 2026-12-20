@@ -16,6 +16,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
 } from "../src/editing.ts";
@@ -438,6 +439,13 @@ test("measurementSummary annotates parts and incorrect meter readings", () => {
   assert.equal(measurementSummary("voltmeter", { reading_v: 4 }, 3, 0), "nominal 3 V");
   assert.equal(measurementSummary("ammeter", {}, undefined, 0.003), "nominal 3 mA");
   assert.equal(measurementSummary("led", {}, undefined, undefined), "");
+});
+
+
+test("steadyStateExplanation describes reactive components in DC steady state", () => {
+  assert.match(steadyStateExplanation("capacitor") ?? "", /open circuit/);
+  assert.match(steadyStateExplanation("inductor") ?? "", /short circuit/);
+  assert.equal(steadyStateExplanation("resistor"), undefined);
 });
 
 test("measurementText scales electrical units", () => {
