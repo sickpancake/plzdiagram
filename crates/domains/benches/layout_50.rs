@@ -6,7 +6,7 @@ use plzdiagram_domains::electrical::layout::layout;
 use std::{hint::black_box, time::Instant};
 
 fn main() {
-    let spec = fixture::ladder();
+    let spec = fixture::ladder(7, 7);
     // Exclude JSON construction and first-use catalog setup.
     layout(&spec).unwrap().check_geometry().unwrap();
     let mut samples = Vec::with_capacity(101);

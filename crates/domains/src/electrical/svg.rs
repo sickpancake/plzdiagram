@@ -6,7 +6,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::unreachable)
 )]
 
-use std::fmt::Write;
+use std::{collections::BTreeMap, fmt::Write};
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
@@ -84,11 +84,16 @@ impl Bounds {
 }
 
 fn points(points: &[Point]) -> String {
-    let pairs: Vec<_> = points
-        .iter()
-        .map(|&[x, y]| format!("{},{}", num(x), num(y)))
-        .collect();
-    pairs.join(" ")
+    let mut text = String::with_capacity(points.len() * 12);
+    for (index, &[x, y]) in points.iter().enumerate() {
+        if index != 0 {
+            text.push(' ');
+        }
+        text.push_str(&num(x));
+        text.push(',');
+        text.push_str(&num(y));
+    }
+    text
 }
 
 /// Count distinct wire directions at each route vertex. A crossing with no
@@ -172,21 +177,18 @@ fn check_xml(text: &str, path: String) -> Result<(), Issue> {
 }
 
 fn escape(text: &str) -> String {
-    let pairs = [
-        ('&', "&amp;"),
-        ('<', "&lt;"),
-        ('>', "&gt;"),
-        ('"', "&quot;"),
-        ('\'', "&apos;"),
-    ];
-    text.chars()
-        .map(|c| {
-            pairs
-                .iter()
-                .find(|p| p.0 == c)
-                .map_or(c.to_string(), |p| p.1.into())
-        })
-        .collect()
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&apos;"),
+            _ => escaped.push(c),
+        }
+    }
+    escaped
 }
 
 fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
@@ -296,8 +298,12 @@ pub fn draw_with_options(
         .map_err(write_error)?;
     }
 
+    let mut spec_nodes = BTreeMap::new();
+    for node in &layout.spec.nodes {
+        spec_nodes.entry(node.id.as_str()).or_insert(node);
+    }
     for (id, placement) in &scene.nodes {
-        let node = layout.spec.nodes.iter().find(|node| &node.id == id);
+        let node = spec_nodes.get(id.as_str()).copied();
         if node.is_none() {
             check_xml(id, "/geometry/scene/nodes".into())?;
         }

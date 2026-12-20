@@ -380,6 +380,223 @@ fn connect(spec: &DiagramSpec) -> Result<Circuit, Vec<Issue>> {
 
 type Link = ([usize; 2], Tree);
 
+struct ReductionLink {
+    ends: [usize; 2],
+    tree: Tree,
+    /// Position in the vector reduction would have kept, for deterministic ordering.
+    rank: usize,
+    active: bool,
+}
+
+/// Series-parallel reduction with indexes for the nets and endpoint pairs.
+/// It follows the same lowest-net merge order as repeated scans, without rebuilding them.
+struct Reduction {
+    links: Vec<ReductionLink>,
+    by_net: BTreeMap<usize, BTreeSet<(usize, usize)>>,
+    by_ends: BTreeMap<[usize; 2], BTreeSet<(usize, usize)>>,
+    candidates: BTreeSet<usize>,
+    terminals: [usize; 2],
+}
+
+impl Reduction {
+    fn key([a, b]: [usize; 2]) -> [usize; 2] {
+        if a <= b { [a, b] } else { [b, a] }
+    }
+
+    fn new(links: Vec<Link>, terminals: [usize; 2]) -> Self {
+        let count = links.len();
+        let mut reduction = Self {
+            links: links
+                .into_iter()
+                .enumerate()
+                .map(|(rank, (ends, tree))| ReductionLink {
+                    ends,
+                    tree,
+                    rank,
+                    active: true,
+                })
+                .collect(),
+            by_net: BTreeMap::new(),
+            by_ends: BTreeMap::new(),
+            candidates: BTreeSet::new(),
+            terminals,
+        };
+        for id in 0..count {
+            reduction.index_link(id);
+        }
+        reduction.rebuild_candidates();
+        reduction
+    }
+
+    fn index_link(&mut self, id: usize) {
+        let link = &self.links[id];
+        let (ends, rank) = (link.ends, link.rank);
+        for net in ends {
+            self.by_net.entry(net).or_default().insert((rank, id));
+        }
+        self.by_ends
+            .entry(Self::key(ends))
+            .or_default()
+            .insert((rank, id));
+    }
+
+    fn unindex_link(&mut self, id: usize) {
+        let link = &self.links[id];
+        let (ends, rank) = (link.ends, link.rank);
+        for net in ends {
+            if let Some(links) = self.by_net.get_mut(&net) {
+                links.remove(&(rank, id));
+            }
+            if self.by_net.get(&net).is_some_and(BTreeSet::is_empty) {
+                self.by_net.remove(&net);
+            }
+        }
+        let key = Self::key(ends);
+        if let Some(links) = self.by_ends.get_mut(&key) {
+            links.remove(&(rank, id));
+        }
+        if self.by_ends.get(&key).is_some_and(BTreeSet::is_empty) {
+            self.by_ends.remove(&key);
+        }
+    }
+
+    fn deactivate(&mut self, id: usize) {
+        self.unindex_link(id);
+        self.links[id].active = false;
+    }
+
+    fn other(&self, id: usize, net: usize) -> usize {
+        let ends = self.links[id].ends;
+        ends[usize::from(ends[0] == net)]
+    }
+
+    fn series_eligible(&self, net: usize) -> bool {
+        if self.terminals.contains(&net) {
+            return false;
+        }
+        let Some(incident) = self.by_net.get(&net) else {
+            return false;
+        };
+        if incident.len() != 2 {
+            return false;
+        }
+        let mut ids = incident.iter();
+        let (Some(&(_, i)), Some(&(_, j))) = (ids.next(), ids.next()) else {
+            return false;
+        };
+        self.other(i, net) != self.other(j, net)
+    }
+
+    fn rebuild_candidates(&mut self) {
+        self.candidates = self
+            .by_net
+            .keys()
+            .copied()
+            .filter(|&net| self.series_eligible(net))
+            .collect();
+    }
+
+    fn refresh_candidate(&mut self, net: usize) {
+        if self.series_eligible(net) {
+            self.candidates.insert(net);
+        } else {
+            self.candidates.remove(&net);
+        }
+    }
+
+    /// Join every group of blocks between the same pair of nets.
+    fn merge_parallel(&mut self) -> bool {
+        let groups: Vec<Vec<usize>> = self
+            .by_ends
+            .values()
+            .filter(|links| links.len() > 1)
+            .map(|links| links.iter().map(|&(_, id)| id).collect())
+            .collect();
+        if groups.is_empty() {
+            return false;
+        }
+        let mut affected = BTreeSet::new();
+        for ids in groups {
+            let Some((&first, rest)) = ids.split_first() else {
+                continue;
+            };
+            let first_start = self.links[first].ends[0];
+            for &id in rest {
+                let same_direction = self.links[id].ends[0] == first_start;
+                let tree = std::mem::replace(&mut self.links[id].tree, Tree::Series(Vec::new()));
+                let tree = if same_direction { tree } else { tree.flip() };
+                let first_tree =
+                    std::mem::replace(&mut self.links[first].tree, Tree::Series(Vec::new()));
+                self.links[first].tree = first_tree.join(tree, true);
+                affected.extend(self.links[id].ends);
+                self.deactivate(id);
+            }
+        }
+        for net in affected {
+            self.refresh_candidate(net);
+        }
+        true
+    }
+
+    /// Join the two blocks at the lowest-numbered net with nothing else on it.
+    fn merge_series(&mut self) -> bool {
+        loop {
+            let Some(&net) = self.candidates.iter().next() else {
+                return false;
+            };
+            if !self.series_eligible(net) {
+                self.candidates.remove(&net);
+                continue;
+            }
+            let Some(incident) = self.by_net.get(&net) else {
+                self.candidates.remove(&net);
+                continue;
+            };
+            let mut ids = incident.iter();
+            let (Some(&(_, i)), Some(&(_, j))) = (ids.next(), ids.next()) else {
+                self.candidates.remove(&net);
+                continue;
+            };
+            let (ei, ej) = (self.links[i].ends, self.links[j].ends);
+            let (u, w) = (self.other(i, net), self.other(j, net));
+            let ti = std::mem::replace(&mut self.links[i].tree, Tree::Series(Vec::new()));
+            let tj = std::mem::replace(&mut self.links[j].tree, Tree::Series(Vec::new()));
+            let ti = if ei[1] == net { ti } else { ti.flip() };
+            let tj = if ej[0] == net { tj } else { tj.flip() };
+            let tree = ti.join(tj, false);
+            let rank = self.links[i].rank;
+            self.deactivate(j);
+            self.deactivate(i);
+            let id = self.links.len();
+            self.links.push(ReductionLink {
+                ends: [u, w],
+                tree,
+                rank,
+                active: true,
+            });
+            self.index_link(id);
+            for affected in [net, u, w] {
+                self.refresh_candidate(affected);
+            }
+            return true;
+        }
+    }
+
+    fn into_links(self) -> Vec<Link> {
+        let mut links: Vec<_> = self
+            .links
+            .into_iter()
+            .filter(|link| link.active)
+            .map(|link| (link.ends, link.tree, link.rank))
+            .collect();
+        links.sort_by_key(|(_, _, rank)| *rank);
+        links
+            .into_iter()
+            .map(|(ends, tree, _)| (ends, tree))
+            .collect()
+    }
+}
+
 /// Merge parts in series and in parallel until one block joins the battery's two nets.
 fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
     let battery = circuit.battery;
@@ -432,7 +649,9 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
             return Ok(Tree::Series(parts));
         }
     }
-    while merge_parallel(&mut links) || merge_series(&mut links, [pos, neg]) {}
+    let mut reduction = Reduction::new(links, [pos, neg]);
+    while reduction.merge_parallel() || reduction.merge_series() {}
+    let links = reduction.into_links();
     let spans = |e: &[usize; 2]| e.contains(&pos) && e.contains(&neg);
     if let [(e, tree)] = &links[..]
         && spans(e)
@@ -465,47 +684,6 @@ fn reduce(spec: &DiagramSpec, circuit: &Circuit) -> Result<Tree, Vec<Issue>> {
     );
     let path = format!("/nodes/{}", stuck.first().map_or(battery, |pin| pin.0));
     Err(vec![unsupported(path, message, &fix)])
-}
-
-/// Join two blocks between the same pair of nets.
-fn merge_parallel(links: &mut Vec<Link>) -> bool {
-    for j in 1..links.len() {
-        for i in 0..j {
-            let ([a, b], [c, d]) = (links[i].0, links[j].0);
-            if [a, b] == [c, d] || [a, b] == [d, c] {
-                let (_, tree) = links.remove(j);
-                let tree = if a == c { tree } else { tree.flip() };
-                let first = std::mem::replace(&mut links[i].1, Tree::Series(Vec::new()));
-                links[i].1 = first.join(tree, true);
-                return true;
-            }
-        }
-    }
-    false
-}
-
-/// Join two blocks that meet at a net with nothing else on it.
-fn merge_series(links: &mut Vec<Link>, terminals: [usize; 2]) -> bool {
-    let mut at = BTreeMap::<usize, Vec<usize>>::new();
-    for (i, (ends, _)) in links.iter().enumerate() {
-        ends.iter()
-            .for_each(|&net| at.entry(net).or_default().push(i));
-    }
-    for (net, found) in at {
-        let &[i, j] = &found[..] else { continue };
-        let other = |k: usize| links[k].0[usize::from(links[k].0[0] == net)];
-        let (u, w) = (other(i), other(j));
-        if terminals.contains(&net) || u == w {
-            continue;
-        }
-        let (ej, tj) = links.remove(j);
-        let (ei, ti) = links.remove(i);
-        let ti = if ei[1] == net { ti } else { ti.flip() };
-        let tj = if ej[0] == net { tj } else { tj.flip() };
-        links.insert(i, ([u, w], ti.join(tj, false)));
-        return true;
-    }
-    false
 }
 
 fn snap(value: f64) -> f64 {
