@@ -23,7 +23,8 @@ import {
   insertSeriesPart,
   parsePropertyInput,
   propertyInputValue,
-  removeSeriesPart,
+  removePart,
+  renameNode,
   replacePartKind,
   rotatePart,
   updateNodeDetails,
@@ -634,7 +635,10 @@ function renderInspector() {
   inspector.innerHTML = `
     <section class="component-summary">
       ${typeControl}
-      <h2>${escapeHtml(node.id)}</h2>
+      <label class="id-field">
+        <span>ID</span>
+        <input data-edit="id" value="${escapeHtml(node.id)}" pattern="[A-Za-z0-9_-]+" />
+      </label>
       <label class="label-field">
         <span>Label</span>
         <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label" />
@@ -751,9 +755,9 @@ function rotateSelectedPart() {
 
 function deleteSelectedPart() {
   if (!latestSpec || !selectedNode) return;
-  const updated = removeSeriesPart(latestSpec, selectedNode, catalog);
+  const updated = removePart(latestSpec, selectedNode, catalog);
   if (!updated) {
-    setStatus("Delete needs a series two-pin part", "error");
+    setStatus("Cannot delete this part here", "error");
     return;
   }
   selectedNode = undefined;
@@ -774,6 +778,17 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
       setStatus("Cannot replace this part", "error");
       return;
     }
+    replaceDocument(updated);
+    return;
+  }
+  if (target.dataset.edit === "id") {
+    const updated = renameNode(latestSpec, selectedNode, target.value);
+    if (!updated) {
+      target.classList.add("invalid");
+      setStatus("Use a unique ID with letters, numbers, dashes or underscores", "error");
+      return;
+    }
+    selectedNode = target.value.trim();
     replaceDocument(updated);
     return;
   }

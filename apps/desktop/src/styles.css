@@ -641,14 +641,6 @@ p {
   font-weight: 800;
 }
 
-.component-summary h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: 22px;
-  letter-spacing: -0.03em;
-  text-transform: none;
-}
-
 .component-summary p {
   margin-top: 4px;
   color: var(--muted);
@@ -678,6 +670,7 @@ p {
   background: rgb(255 127 149 / 18%);
 }
 
+.id-field,
 .label-field,
 .type-field {
   display: grid;
@@ -699,12 +692,18 @@ p {
   outline: none;
 }
 
+.id-field input {
+  font-size: 16px;
+  font-weight: 750;
+}
+
 .property-field {
   display: grid;
   margin-bottom: 9px;
   gap: 5px;
 }
 
+.id-field span,
 .label-field span,
 .property-field span {
   color: var(--muted);
@@ -714,6 +713,7 @@ p {
   text-transform: uppercase;
 }
 
+.id-field input,
 .label-field input,
 .property-field input,
 .property-field select {
@@ -727,12 +727,14 @@ p {
   color: var(--text);
 }
 
+.id-field input:focus,
 .label-field input:focus,
 .property-field input:focus,
 .property-field select:focus {
   border-color: var(--accent-strong);
 }
 
+.id-field input.invalid,
 .label-field input.invalid,
 .property-field input.invalid,
 .property-field select.invalid {

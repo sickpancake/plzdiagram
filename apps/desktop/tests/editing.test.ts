@@ -7,7 +7,8 @@ import {
   nextNodeId,
   parsePropertyInput,
   propertyInputValue,
-  removeSeriesPart,
+  removePart,
+  renameNode,
   replacePartKind,
   rotatePart,
   updateNodeDetails,
@@ -211,17 +212,17 @@ test("insertGround taps the chosen pin and removal drops only the ground", () =>
   assert.equal(grounded?.id, "G1");
   assert.deepEqual(grounded?.spec.edges?.at(-1), { from: "B1.negative", to: "G1.gnd" });
 
-  const removed = removeSeriesPart(grounded!.spec, "G1", catalog);
+  const removed = removePart(grounded!.spec, "G1", catalog);
   assert.deepEqual(removed, loop);
 });
 
-test("removeSeriesPart reverses a series insertion", () => {
+test("removePart reverses a series insertion", () => {
   const inserted = insertSeriesPart(spec, "B1", "resistor", catalog);
-  const removed = removeSeriesPart(inserted!.spec, inserted!.id, catalog);
+  const removed = removePart(inserted!.spec, inserted!.id, catalog);
   assert.deepEqual(removed, spec);
 });
 
-test("removeSeriesPart drops a parallel branch without shorting the other branch", () => {
+test("removePart drops a parallel branch without shorting the other branch", () => {
   const parallel: DiagramSpec = {
     domain: "electrical",
     nodes: [
@@ -238,7 +239,7 @@ test("removeSeriesPart drops a parallel branch without shorting the other branch
       { from: "D2.cathode", to: "B1.negative" },
     ],
   };
-  const removed = removeSeriesPart(parallel, "D1", catalog);
+  const removed = removePart(parallel, "D1", catalog);
   assert.deepEqual(removed?.nodes.map((node) => node.id), ["B1", "R1", "D2"]);
   assert.deepEqual(removed?.edges, [
     { from: "B1.positive", to: "R1.a" },
@@ -269,6 +270,38 @@ test("replacePartKind remaps pins by position and keeps shared properties", () =
   const polar = replacePartKind(source, "LA1", "led", catalog);
   assert.deepEqual(polar?.edges, [{ from: "B1.positive", to: "LA1.anode" }]);
   assert.equal(replacePartKind(source, "LA1", "lamp", catalog), undefined);
+});
+
+test("renameNode updates wires and voltmeter references", () => {
+  const measured: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+      { id: "V1", type: "voltmeter", props: { across: ["R1"] } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+      { from: "B1.positive", to: "V1.positive" },
+      { from: "V1.negative", to: "B1.negative" },
+    ],
+  };
+  const renamed = renameNode(measured, "R1", "R_LOAD");
+  assert.equal(renamed?.nodes[1]?.id, "R_LOAD");
+  assert.deepEqual(renamed?.nodes[2]?.props, { across: ["R_LOAD"] });
+  assert.deepEqual(renamed?.edges?.slice(0, 2), [
+    { from: "B1.positive", to: "R_LOAD.a" },
+    { from: "R_LOAD.b", to: "B1.negative" },
+  ]);
+});
+
+test("renameNode rejects duplicate and malformed IDs", () => {
+  assert.deepEqual(renameNode(spec, "R1", "R1"), spec);
+  assert.equal(renameNode(spec, "R1", "B1"), undefined);
+  assert.equal(renameNode(spec, "R1", "not valid"), undefined);
+  assert.equal(renameNode(spec, "R1", ""), undefined);
+  assert.equal(renameNode(spec, "missing", "R2"), undefined);
 });
 
 test("rotatePart swaps both pin connections", () => {

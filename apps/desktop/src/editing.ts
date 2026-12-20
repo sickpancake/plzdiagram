@@ -153,7 +153,7 @@ export function insertGround(
   return { spec, id };
 }
 
-export function removeSeriesPart(
+export function removePart(
   source: DiagramSpec,
   id: string,
   catalog: CatalogPart[],
@@ -268,6 +268,39 @@ export function replacePartKind(
   for (const edge of spec.edges ?? []) {
     edge.from = portMap.get(edge.from) ?? edge.from;
     edge.to = portMap.get(edge.to) ?? edge.to;
+  }
+  return spec;
+}
+
+export function renameNode(
+  source: DiagramSpec,
+  id: string,
+  newId: string,
+): DiagramSpec | undefined {
+  const trimmed = newId.trim();
+  if (trimmed === id) return copySpec(source);
+  if (!/^[A-Za-z0-9_-]+$/.test(trimmed) || source.nodes.some((node) => node.id === trimmed)) {
+    return undefined;
+  }
+  const nodeIndex = source.nodes.findIndex((node) => node.id === id);
+  if (nodeIndex < 0) return undefined;
+
+  const spec = copySpec(source);
+  spec.nodes[nodeIndex]!.id = trimmed;
+  const endpoint = (value: string) => {
+    if (value === id) return trimmed;
+    if (value.startsWith(`${id}.`)) return `${trimmed}${value.slice(id.length)}`;
+    return value;
+  };
+  for (const edge of spec.edges ?? []) {
+    edge.from = endpoint(edge.from);
+    edge.to = endpoint(edge.to);
+  }
+  for (const node of spec.nodes) {
+    const props = node.props as Record<string, unknown> | undefined;
+    if (Array.isArray(props?.across)) {
+      props.across = props.across.map((item) => (item === id ? trimmed : item));
+    }
   }
   return spec;
 }
