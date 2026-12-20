@@ -4,12 +4,13 @@ import {
   exportLayout,
   exportPdf,
   exportPng,
-  exportSpec,
   exportSvg,
   listCatalog,
   listExamples,
+  openSpecFile,
   renderSvg,
   resolveLayout,
+  saveSpecFile,
   validateSpec,
   type CatalogPart,
   type CommandError,
@@ -34,6 +35,7 @@ import { counts, displayJson, findNode, formatSpec, parseSpec } from "./spec";
 type IssueItem = Issue & { source: "validation" | "layout" };
 
 const DOCUMENT_KEY = "plzdiagram.document";
+const DOCUMENT_PATH_KEY = "plzdiagram.documentPath";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing #app");
@@ -78,12 +80,12 @@ root.innerHTML = `
         <div class="editor-toolbar" aria-label="Document actions">
           <button id="open-button" type="button">Open</button>
           <button id="save-button" type="button">Save</button>
+          <button id="save-as-button" type="button">Save as</button>
           <button id="undo-button" type="button" disabled>Undo</button>
           <button id="redo-button" type="button" disabled>Redo</button>
           <button id="format-button" type="button">Format</button>
           <button id="copy-button" type="button">Copy JSON</button>
         </div>
-        <input id="open-file" type="file" accept=".json,application/json" hidden />
         <textarea id="editor" spellcheck="false" aria-label="Diagram JSON editor"></textarea>
         <div class="editor-status">
           <span id="cursor-position">Ln 1, Col 1</span>
@@ -157,7 +159,7 @@ const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
 const openButton = element<HTMLButtonElement>("#open-button");
 const saveButton = element<HTMLButtonElement>("#save-button");
-const openFile = element<HTMLInputElement>("#open-file");
+const saveAsButton = element<HTMLButtonElement>("#save-as-button");
 const undoButton = element<HTMLButtonElement>("#undo-button");
 const redoButton = element<HTMLButtonElement>("#redo-button");
 const renderButton = element<HTMLButtonElement>("#render-button");
@@ -186,6 +188,7 @@ let examples: Example[] = [];
 let latestSpec: DiagramSpec | undefined;
 let latestLayout: ResolvedLayout | undefined;
 let selectedNode: string | undefined;
+let documentPath: string | undefined;
 let renderTimer: number | undefined;
 let renderRevision = 0;
 let toastTimer: number | undefined;
@@ -220,6 +223,11 @@ function setStatus(text: string, tone: "working" | "ok" | "error" | "stale") {
 function saveDocument() {
   try {
     localStorage.setItem(DOCUMENT_KEY, editor.value);
+    if (documentPath) {
+      localStorage.setItem(DOCUMENT_PATH_KEY, documentPath);
+    } else {
+      localStorage.removeItem(DOCUMENT_PATH_KEY);
+    }
   } catch {
     // Persistence is a convenience; rendering must keep working without it.
   }
@@ -228,6 +236,14 @@ function saveDocument() {
 function savedDocument(): string | undefined {
   try {
     return localStorage.getItem(DOCUMENT_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function savedDocumentPath(): string | undefined {
+  try {
+    return localStorage.getItem(DOCUMENT_PATH_KEY) ?? undefined;
   } catch {
     return undefined;
   }
@@ -667,6 +683,7 @@ async function refresh() {
 function loadExample(id: string) {
   const example = examples.find((item) => item.id === id);
   if (!example) return;
+  documentPath = undefined;
   selectedNode = undefined;
   autoFit = true;
   commitDocument(example.source);
@@ -756,9 +773,9 @@ function showToast(message: string) {
   }, 4500);
 }
 
-async function exportDocument(kind: "svg" | "png" | "pdf" | "layout" | "spec") {
-  const labels = { svg: "SVG", png: "PNG", pdf: "PDF", layout: "Layout JSON", spec: "Spec" } as const;
-  const exporters = { svg: exportSvg, png: exportPng, pdf: exportPdf, layout: exportLayout, spec: exportSpec } as const;
+async function exportDocument(kind: "svg" | "png" | "pdf" | "layout") {
+  const labels = { svg: "SVG", png: "PNG", pdf: "PDF", layout: "Layout JSON" } as const;
+  const exporters = { svg: exportSvg, png: exportPng, pdf: exportPdf, layout: exportLayout } as const;
   try {
     setStatus("Exporting", "working");
     const path = await exporters[kind](editor.value);
@@ -769,6 +786,36 @@ async function exportDocument(kind: "svg" | "png" | "pdf" | "layout" | "spec") {
     const command = commandError(error);
     showToast(command.message);
     setStatus("Export failed", "error");
+  }
+}
+
+function pathFilename(path: string) {
+  return path.split(/[\/]/).pop() ?? path;
+}
+
+async function openDocumentFile() {
+  try {
+    const opened = await openSpecFile();
+    if (!opened) return;
+    documentPath = opened.path;
+    selectedNode = undefined;
+    autoFit = true;
+    commitDocument(opened.source);
+    showToast(`Opened ${pathFilename(opened.path)}`);
+  } catch (error) {
+    showToast(commandError(error).message);
+  }
+}
+
+async function saveDocumentFile(saveAs = false) {
+  try {
+    const path = await saveSpecFile(editor.value, saveAs ? undefined : documentPath);
+    if (!path) return;
+    documentPath = path;
+    saveDocument();
+    showToast(`Spec saved as ${pathFilename(path)}`);
+  } catch (error) {
+    showToast(commandError(error).message);
   }
 }
 
@@ -815,6 +862,7 @@ async function boot() {
     updateInsertState();
     const saved = savedDocument();
     if (saved) {
+      documentPath = savedDocumentPath();
       writeDocument(saved);
     } else if (examples[0]) {
       exampleSelect.value = examples[0].id;
@@ -844,24 +892,9 @@ editor.addEventListener("keyup", updateCursor);
 editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
-openButton.addEventListener("click", () => openFile.click());
-saveButton.addEventListener("click", () => void exportDocument("spec"));
-openFile.addEventListener("change", () => {
-  void (async () => {
-    const file = openFile.files?.[0];
-    openFile.value = "";
-    if (!file) return;
-    try {
-      const source = await file.text();
-      selectedNode = undefined;
-      autoFit = true;
-      commitDocument(source);
-      showToast(`Opened ${file.name}`);
-    } catch {
-      showToast(`Cannot open ${file.name}`);
-    }
-  })();
-});
+openButton.addEventListener("click", () => void openDocumentFile());
+saveButton.addEventListener("click", () => void saveDocumentFile());
+saveAsButton.addEventListener("click", () => void saveDocumentFile(true));
 undoButton.addEventListener("click", undoDocument);
 redoButton.addEventListener("click", redoDocument);
 exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
@@ -952,6 +985,16 @@ window.addEventListener("resize", () => {
 window.addEventListener("keydown", (event) => {
   if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
   const key = event.key.toLowerCase();
+  if (key === "s") {
+    event.preventDefault();
+    void saveDocumentFile(event.shiftKey);
+    return;
+  }
+  if (key === "o" && !event.shiftKey) {
+    event.preventDefault();
+    void openDocumentFile();
+    return;
+  }
   if (key === "z") {
     event.preventDefault();
     if (event.shiftKey) {

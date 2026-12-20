@@ -32,17 +32,21 @@ export interface CatalogPart {
   properties: CatalogProperty[];
 }
 
+export interface SpecFile {
+  path: string;
+  source: string;
+}
+
 export const exportLayout = (source: string) =>
   invoke<string>("export_layout", { source });
 export const exportPdf = (source: string) =>
   invoke<string>("export_pdf", { source });
 export const exportPng = (source: string) =>
   invoke<string>("export_png", { source });
-export const exportSpec = (source: string) =>
-  invoke<string>("export_spec", { source });
 export const exportSvg = (source: string) =>
   invoke<string>("export_svg", { source });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
+export const openSpecFile = () => invoke<SpecFile | null>("open_spec_file");
 export const listExamples = () => invoke<Example[]>("list_examples");
 export const validateSpec = (source: string) =>
   invoke<Issue[]>("validate_spec", { source });
@@ -50,6 +54,8 @@ export const renderSvg = (source: string) =>
   invoke<string>("render_svg", { source });
 export const resolveLayout = (source: string) =>
   invoke<ResolvedLayout>("resolve_layout", { source });
+export const saveSpecFile = (source: string, path?: string) =>
+  invoke<string | null>("save_spec_file", { source, path });
 
 export function commandError(error: unknown): CommandError {
   if (

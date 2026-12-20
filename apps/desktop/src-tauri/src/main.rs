@@ -2,8 +2,10 @@
 
 use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Issue, ResolvedLayout};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
 #[derive(Debug, Serialize)]
 struct CommandError {
@@ -60,6 +62,13 @@ fn resolve_layout(source: &str) -> Result<ResolvedLayout, CommandError> {
         .map_err(|issues| CommandError::issues("resolve the layout", issues))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SpecFile {
+    path: String,
+    source: String,
+}
+
 fn command_error(code: &'static str, message: impl Into<String>) -> CommandError {
     CommandError {
         code,
@@ -105,8 +114,65 @@ fn export_svg(app: tauri::AppHandle, source: &str) -> Result<String, CommandErro
 }
 
 #[tauri::command]
-fn export_spec(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
-    write_download(&app, "spec.json", source.as_bytes())
+async fn open_spec_file(app: tauri::AppHandle) -> Result<Option<SpecFile>, CommandError> {
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter("plzdiagram spec", &["json"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|error| {
+        command_error(
+            "open_failed",
+            format!("Cannot use the selected file: {error}."),
+        )
+    })?;
+    let source = std::fs::read_to_string(&path).map_err(|error| {
+        command_error(
+            "open_failed",
+            format!("Cannot read {}: {error}.", path.display()),
+        )
+    })?;
+    Ok(Some(SpecFile {
+        path: path.display().to_string(),
+        source,
+    }))
+}
+
+#[tauri::command]
+async fn save_spec_file(
+    app: tauri::AppHandle,
+    source: String,
+    path: Option<String>,
+) -> Result<Option<String>, CommandError> {
+    let path = if let Some(path) = path {
+        PathBuf::from(path)
+    } else {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("plzdiagram spec", &["json"])
+            .set_file_name("circuit.spec.json")
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        file.into_path().map_err(|error| {
+            command_error(
+                "save_failed",
+                format!("Cannot use the selected file: {error}."),
+            )
+        })?
+    };
+    std::fs::write(&path, source).map_err(|error| {
+        command_error(
+            "save_failed",
+            format!("Cannot write {}: {error}.", path.display()),
+        )
+    })?;
+    Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command]
@@ -226,16 +292,18 @@ fn list_examples() -> Vec<Example> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             export_layout,
             export_pdf,
             export_png,
-            export_spec,
             export_svg,
             list_catalog,
             list_examples,
+            open_spec_file,
             render_svg,
             resolve_layout,
+            save_spec_file,
             validate_spec
         ])
         .run(tauri::generate_context!())
