@@ -23,6 +23,7 @@ import {
   insertParallelPart,
   insertSeriesPart,
   parsePropertyInput,
+  propertyDisplayName,
   propertyInputValue,
   removePart,
   renameNode,
@@ -627,7 +628,7 @@ function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): strin
     .map(
       (property) => `
         <label class="property-field">
-          <span>${escapeHtml(property.name)}</span>
+          <span>${escapeHtml(propertyDisplayName(property.name))}</span>
           ${propertyControl(property.name, property.argument, property.choices, props[property.name])}
         </label>`,
     )

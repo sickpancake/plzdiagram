@@ -19,6 +19,34 @@ function copySpec(spec: DiagramSpec): DiagramSpec {
   return JSON.parse(JSON.stringify(spec)) as DiagramSpec;
 }
 
+
+const PROPERTY_UNITS: Array<[string, string]> = [
+  ["_ah", "Ah"],
+  ["_ohm", "Ω"],
+  ["_v", "V"],
+  ["_a", "A"],
+  ["_w", "W"],
+  ["_f", "F"],
+  ["_h", "H"],
+];
+
+function titleWords(value: string): string {
+  return value
+    .split("_")
+    .filter(Boolean)
+    .map((word) => `${word[0]!.toUpperCase()}${word.slice(1)}`)
+    .join(" ");
+}
+
+export function propertyDisplayName(name: string): string {
+  for (const [suffix, unit] of PROPERTY_UNITS) {
+    if (name.endsWith(suffix)) {
+      return `${titleWords(name.slice(0, -suffix.length))} (${unit})`;
+    }
+  }
+  return titleWords(name);
+}
+
 export function nextNodeId(spec: DiagramSpec, kind: string): string {
   const prefix = PREFIXES[kind] ?? kind.slice(0, 1).toUpperCase();
   const used = new Set(spec.nodes.map((node) => node.id));

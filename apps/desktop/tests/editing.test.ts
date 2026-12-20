@@ -7,6 +7,7 @@ import {
   insertSeriesPart,
   nextNodeId,
   parsePropertyInput,
+  propertyDisplayName,
   propertyInputValue,
   removePart,
   renameNode,
@@ -408,6 +409,14 @@ test("rotatePart swaps both pin connections", () => {
   assert.deepEqual(rotated?.edges, [{ from: "B1.positive", to: "R1.b" }]);
   assert.deepEqual(spec.edges, [{ from: "B1.positive", to: "R1.a" }]);
   assert.equal(rotatePart(spec, "missing", catalog), undefined);
+});
+
+test("propertyDisplayName uses words and electrical units", () => {
+  assert.equal(propertyDisplayName("resistance_ohm"), "Resistance (Ω)");
+  assert.equal(propertyDisplayName("rated_voltage_v"), "Rated Voltage (V)");
+  assert.equal(propertyDisplayName("reading_a"), "Reading (A)");
+  assert.equal(propertyDisplayName("capacity_ah"), "Capacity (Ah)");
+  assert.equal(propertyDisplayName("tolerance"), "Tolerance");
 });
 
 test("nextNodeId chooses the first free conventional designator", () => {
