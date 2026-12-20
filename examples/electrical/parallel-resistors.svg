@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -22.5 294 125" width="882" height="375">
+<title>Electrical circuit with battery and resistor</title>
+<desc>The circuit runs from the positive terminal of battery B1 (9 V) through 2 parallel branches (resistor R1 1 kΩ) and (resistor R2 1 kΩ) to the negative terminal.</desc>
+<rect x="-30" y="-22.5" width="294" height="125" fill="white"/>
+<g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<polyline points="0,20 0,0 80,0 80,20"/>
+<polyline points="80,60 80,80 0,80 0,60"/>
+<polyline points="0,20 0,0 180,0 180,20"/>
+<polyline points="180,60 180,80 0,80 0,60"/>
+</g>
+<circle cx="80" cy="0" r="2.5" fill="currentColor"/>
+<circle cx="80" cy="80" r="2.5" fill="currentColor"/>
+<g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="0" y1="20" x2="0" y2="37"/>
+<line x1="0" y1="43" x2="0" y2="60"/>
+<line x1="9" y1="37" x2="-9" y2="37"/>
+<line x1="5" y1="43" x2="-5" y2="43" stroke-width="3"/>
+<path class="polarity" d="M-9 25h4M-7 23v4M-9 55h4" stroke-width="1"/>
+<text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">9 V</text>
+</g>
+<g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="80" y1="20" x2="80" y2="28"/>
+<line x1="80" y1="52" x2="80" y2="60"/>
+<polygon points="85,28 85,52 75,52 75,28"/>
+<text x="94" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 1 kΩ</text>
+</g>
+<g class="part" data-node="R2" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="180" y1="20" x2="180" y2="28"/>
+<line x1="180" y1="52" x2="180" y2="60"/>
+<polygon points="185,28 185,52 175,52 175,28"/>
+<text x="194" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R2 1 kΩ</text>
+</g>
+</svg>

@@ -418,6 +418,11 @@ fn list_examples() -> Vec<Example> {
             source: include_str!("../../../../examples/electrical/parallel.json"),
         },
         Example {
+            id: "parallel-resistors",
+            title: "Parallel resistors",
+            source: include_str!("../../../../examples/electrical/parallel-resistors.json"),
+        },
+        Example {
             id: "voltage-divider",
             title: "Voltage divider",
             source: include_str!("../../../../examples/electrical/voltage-divider.json"),

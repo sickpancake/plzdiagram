@@ -1,0 +1,47 @@
+{
+  "domain": "electrical",
+  "title": "Two resistors in parallel",
+  "nodes": [
+    {
+      "id": "B1",
+      "type": "battery",
+      "props": {
+        "voltage_v": 9
+      }
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "props": {
+        "resistance_ohm": 1000,
+        "power_w": 0.25
+      }
+    },
+    {
+      "id": "R2",
+      "type": "resistor",
+      "props": {
+        "resistance_ohm": 1000,
+        "power_w": 0.25
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "B1.positive",
+      "to": "R1.a"
+    },
+    {
+      "from": "R1.b",
+      "to": "B1.negative"
+    },
+    {
+      "from": "B1.positive",
+      "to": "R2.a"
+    },
+    {
+      "from": "R2.b",
+      "to": "B1.negative"
+    }
+  ]
+}
