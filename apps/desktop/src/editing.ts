@@ -51,6 +51,25 @@ export function propertyDisplayName(name: string): string {
 
 
 
+
+export function ohmLawText(
+  voltageV: number | undefined,
+  resistanceOhm: number | undefined,
+  currentA: number | undefined,
+): string | undefined {
+  if (
+    voltageV === undefined ||
+    resistanceOhm === undefined ||
+    currentA === undefined ||
+    voltageV <= 0 ||
+    resistanceOhm <= 0 ||
+    currentA < 0
+  ) {
+    return undefined;
+  }
+  return `${measurementText(voltageV, "V")} ÷ ${measurementText(resistanceOhm, "Ω")} = ${measurementText(currentA, "A")}`;
+}
+
 export function wirePotentialText(voltage: number | null | undefined): string {
   if (voltage === null || voltage === undefined) return "Nominal wire potential unavailable";
   return `Nominal wire potential ${measurementText(voltage, "V")}`;

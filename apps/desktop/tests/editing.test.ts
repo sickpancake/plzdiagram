@@ -8,6 +8,7 @@ import {
   insertSeriesPart,
   measurementText,
   nextNodeId,
+  ohmLawText,
   parsePropertyInput,
   propertyDisplayName,
   propertyInputValue,
@@ -495,6 +496,12 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
   assert.equal(replaced?.nodes[0]?.type, "resistor");
   assert.deepEqual(replaced?.nodes[0]?.props, { resistance_ohm: 1000, power_w: 0.25 });
   assert.deepEqual(replaced?.edges, [{ from: "R1.a", to: "R1.b" }]);
+});
+
+
+test("ohmLawText summarizes the circuit calculation", () => {
+  assert.equal(ohmLawText(9, 2000, 0.0045), "9 V ÷ 2 kΩ = 4.5 mA");
+  assert.equal(ohmLawText(0, 2000, 0), undefined);
 });
 
 test("wirePotentialText explains known and unavailable potentials", () => {

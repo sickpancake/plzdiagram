@@ -27,6 +27,7 @@ import {
   insertParallelPart,
   insertSeriesPart,
   measurementText,
+  ohmLawText,
   parsePropertyInput,
   propertyDisplayName,
   propertyInputValue,
@@ -863,6 +864,14 @@ function circuitOperatingSection(): string {
     ) {
       return "";
     }
+    const battery = latestOperatingPoint.parts.find(
+      (part) => latestSpec?.nodes.find((node) => node.id === part.id)?.type === "battery",
+    );
+    const calculation = ohmLawText(
+      battery?.voltageV === undefined ? undefined : Math.abs(battery.voltageV),
+      latestOperatingPoint.loadResistanceOhm,
+      battery?.currentA === undefined ? undefined : Math.abs(battery.currentA),
+    );
     return `
       <section>
         <h2>Circuit power</h2>
@@ -871,6 +880,7 @@ function circuitOperatingSection(): string {
           <dt>Supplied</dt><dd>${measurementText(latestOperatingPoint.suppliedPowerW, "W")}</dd>
           <dt>Absorbed</dt><dd>${measurementText(latestOperatingPoint.absorbedPowerW, "W")}</dd>
         </dl>
+        ${calculation ? `<p class="circuit-formula">${escapeHtml(calculation)}</p>` : ""}
         <p class="muted-text">Ideal linear steady state; equivalent load excludes battery internal resistance</p>
       </section>`;
   }

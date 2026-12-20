@@ -907,6 +907,14 @@ polyline.wire-selected:not(.wire-hit) {
   color: var(--text);
 }
 
+
+.circuit-formula {
+  margin-top: 7px;
+  color: var(--accent);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
 .shortcut-help {
   margin-top: 10px;
   color: var(--muted);
