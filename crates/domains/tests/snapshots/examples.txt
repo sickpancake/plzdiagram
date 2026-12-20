@@ -9,7 +9,7 @@ demo/parallel_bulbs.json d8238124ba2ece01 5302a766cfbeea4b
 demo/series_bulbs.json bcdafda7d8009654 0490998a60fd0b57
 demo/switch_capacitor.json a60b0a315c8471a0 d3782fd8c47d828c
 electrical/meters.json 375f52ca142b0fed 5e57d4e3aa14c911
-electrical/parallel.json 301f42fcdad2bf23 b504f6450e74d84e
+electrical/parallel.json 8af0ee414bcdc87e 9e6e7016fb8a99ee
 electrical/rc.json 6081acc2a7d4e73a feacec8510f5d9a6
 electrical/series-loop.json 2247d1bb6efc3f21 c3c4e3f4d89429e0
 electrical/series-loop.layout.json 28bab8f815b8362e c3c4e3f4d89429e0
@@ -18,10 +18,10 @@ electrical/symbols/capacitor.json c9be0890b375136c cf3dfe95fd1f38a1
 electrical/symbols/custom.json 20b9fb9f9a5eaeea c492d09be61d928c
 electrical/symbols/diode.json f8078ef0db37f7db 93498bcf6eed8aeb
 electrical/symbols/ground.layout.json 8ad2f9fcd1c64477 a089e312be57db61
-electrical/symbols/inductor.json 019411f9f7e37bd8 5a7065ee57735ae5
+electrical/symbols/inductor.json 77796625aa8b5a98 5a7065ee57735ae5
 electrical/symbols/lamp.json 74cad5f4c66cbccb e61eb2a1e71c802b
 electrical/symbols/led.json ebd7cbd3f04bcc75 aefe41568e30205f
-electrical/symbols/switch.json 771a66f1e2639496 06874a20022515b8
+electrical/symbols/switch.json 4125e0a08b08ad10 75d8e8ec2379f1b1
 electrical/symbols/voltmeter.json ef0c7b675da6ab8c e63ad87ee7a843b5
 electrical/voltage-divider.json a542ef03319a84b4 ab974e978f91d85d
 hello.json 7cb33773850d34c0 f2c629dedfe83444

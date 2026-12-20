@@ -1,52 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -44.08 417.33 146.67" width="1252" height="440">
+<svg xmlns="http://www.w3.org/2000/svg" color="black" role="img" viewBox="-30 -22.5 320.67 205" width="962" height="615">
 <title>Electrical circuit with battery, resistor and LED</title>
-<desc>The circuit runs from the positive terminal of battery B1 (9 V) through resistor R1 220 Ω, then 2 parallel branches (LED D1 Red) and (LED D2 Green) to the negative terminal.</desc>
-<rect x="-30" y="-44.08" width="417.33" height="146.67" fill="white"/>
+<desc>The circuit runs from the positive terminal of battery B1 (9 V) through 2 parallel branches (resistor R1 470 Ω, then LED D1 Red) and (resistor R2 470 Ω, then LED D2 Green) to the negative terminal.</desc>
+<rect x="-30" y="-22.5" width="320.67" height="205" fill="white"/>
 <g class="wires" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<polyline points="0,20 0,0 80,0"/>
-<polyline points="120,0 200,0 200,20"/>
-<polyline points="120,0 300,0 300,20"/>
-<polyline points="200,60 200,80 0,80 0,60"/>
-<polyline points="300,60 300,80 0,80 0,60"/>
+<polyline points="0,60 0,0 80,0 80,20"/>
+<polyline points="80,60 80,100"/>
+<polyline points="80,140 80,160 0,160 0,100"/>
+<polyline points="0,60 0,0 200,0 200,20"/>
+<polyline points="200,60 200,100"/>
+<polyline points="200,140 200,160 0,160 0,100"/>
 </g>
-<circle cx="200" cy="0" r="2.5" fill="currentColor"/>
-<circle cx="200" cy="80" r="2.5" fill="currentColor"/>
+<circle cx="80" cy="0" r="2.5" fill="currentColor"/>
+<circle cx="80" cy="160" r="2.5" fill="currentColor"/>
 <g class="part" data-node="B1" data-type="battery" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="0" y1="20" x2="0" y2="37"/>
-<line x1="0" y1="43" x2="0" y2="60"/>
-<line x1="9" y1="37" x2="-9" y2="37"/>
-<line x1="5" y1="43" x2="-5" y2="43" stroke-width="3"/>
-<path class="polarity" d="M-9 25h4M-7 23v4M-9 55h4" stroke-width="1"/>
-<text x="14" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">9 V</text>
+<line x1="0" y1="60" x2="0" y2="77"/>
+<line x1="0" y1="83" x2="0" y2="100"/>
+<line x1="9" y1="77" x2="-9" y2="77"/>
+<line x1="5" y1="83" x2="-5" y2="83" stroke-width="3"/>
+<path class="polarity" d="M-9 65h4M-7 63v4M-9 95h4" stroke-width="1"/>
+<text x="14" y="80" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">9 V</text>
 </g>
 <g class="part" data-node="D1" data-type="led" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="200" y1="20" x2="200" y2="34"/>
-<line x1="200" y1="46" x2="200" y2="60"/>
-<polygon points="206,34 200,46 194,34"/>
-<line x1="206" y1="46" x2="194" y2="46"/>
-<line x1="193.5" y1="35" x2="190" y2="38.5" stroke-width="0.75"/>
-<polyline points="190,36 190,38.5 192.5,38.5" stroke-width="0.75"/>
-<line x1="193.5" y1="40" x2="190" y2="43.5" stroke-width="0.75"/>
-<polyline points="190,41 190,43.5 192.5,43.5" stroke-width="0.75"/>
-<path class="polarity" d="M191 25h4M193 23v4M191 55h4" stroke-width="1"/>
-<text x="214" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D1 Red</text>
+<line x1="80" y1="100" x2="80" y2="114"/>
+<line x1="80" y1="126" x2="80" y2="140"/>
+<polygon points="86,114 80,126 74,114"/>
+<line x1="86" y1="126" x2="74" y2="126"/>
+<line x1="73.5" y1="115" x2="70" y2="118.5" stroke-width="0.75"/>
+<polyline points="70,116 70,118.5 72.5,118.5" stroke-width="0.75"/>
+<line x1="73.5" y1="120" x2="70" y2="123.5" stroke-width="0.75"/>
+<polyline points="70,121 70,123.5 72.5,123.5" stroke-width="0.75"/>
+<path class="polarity" d="M71 105h4M73 103v4M71 135h4" stroke-width="1"/>
+<text x="94" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D1 Red</text>
 </g>
 <g class="part" data-node="D2" data-type="led" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="300" y1="20" x2="300" y2="34"/>
-<line x1="300" y1="46" x2="300" y2="60"/>
-<polygon points="306,34 300,46 294,34"/>
-<line x1="306" y1="46" x2="294" y2="46"/>
-<line x1="293.5" y1="35" x2="290" y2="38.5" stroke-width="0.75"/>
-<polyline points="290,36 290,38.5 292.5,38.5" stroke-width="0.75"/>
-<line x1="293.5" y1="40" x2="290" y2="43.5" stroke-width="0.75"/>
-<polyline points="290,41 290,43.5 292.5,43.5" stroke-width="0.75"/>
-<path class="polarity" d="M291 25h4M293 23v4M291 55h4" stroke-width="1"/>
-<text x="314" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D2 Green</text>
+<line x1="200" y1="100" x2="200" y2="114"/>
+<line x1="200" y1="126" x2="200" y2="140"/>
+<polygon points="206,114 200,126 194,114"/>
+<line x1="206" y1="126" x2="194" y2="126"/>
+<line x1="193.5" y1="115" x2="190" y2="118.5" stroke-width="0.75"/>
+<polyline points="190,116 190,118.5 192.5,118.5" stroke-width="0.75"/>
+<line x1="193.5" y1="120" x2="190" y2="123.5" stroke-width="0.75"/>
+<polyline points="190,121 190,123.5 192.5,123.5" stroke-width="0.75"/>
+<path class="polarity" d="M191 105h4M193 103v4M191 135h4" stroke-width="1"/>
+<text x="214" y="120" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">D2 Green</text>
 </g>
 <g class="part" data-node="R1" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-<line x1="80" y1="0" x2="88" y2="0"/>
-<line x1="112" y1="0" x2="120" y2="0"/>
-<polygon points="88,-5 112,-5 112,5 88,5"/>
-<text x="100" y="-19" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 220 Ω</text>
+<line x1="80" y1="20" x2="80" y2="28"/>
+<line x1="80" y1="52" x2="80" y2="60"/>
+<polygon points="85,28 85,52 75,52 75,28"/>
+<text x="94" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R1 470 Ω</text>
+</g>
+<g class="part" data-node="R2" data-type="resistor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="200" y1="20" x2="200" y2="28"/>
+<line x1="200" y1="52" x2="200" y2="60"/>
+<polygon points="205,28 205,52 195,52 195,28"/>
+<text x="214" y="40" text-anchor="start" dominant-baseline="middle" font-family="sans-serif" font-size="10" fill="currentColor" stroke="none">R2 470 Ω</text>
 </g>
 </svg>

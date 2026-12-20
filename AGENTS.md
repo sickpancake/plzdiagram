@@ -21,7 +21,9 @@ Built:
   and unknown edge endpoints (`unknown_node`). Catalog-backed validation checks port names
   (`unknown_port`; skipped for an unknown type, which gets one `unknown_component`
   with a "Did you mean" hint). The electrical catalog defines pins and typed properties for the first 11 parts.
-  Rust checks voltmeter paths and ammeter placement after pin validation.
+  Rust checks voltmeter paths, ammeter placement and nominal single-battery DC operating points
+  after pin validation. Exact checks cover linear series-parallel circuits only; diode safety
+  rules reject missing or shared current limiters without solving nonlinear current.
 - Electrical series-parallel layout (`electrical::layout::layout`): pins joined by wires
   form nets; parts reduce to a series/parallel tree between the battery's pins. A plain
   series loop goes clockwise around a grid rectangle; parallel branches become a ladder

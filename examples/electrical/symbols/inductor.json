@@ -15,7 +15,8 @@
       "type": "inductor",
       "label": "L1 10 mH",
       "props": {
-        "inductance_h": 0.01
+        "inductance_h": 0.01,
+        "resistance_ohm": 5
       }
     },
     {
@@ -23,7 +24,8 @@
       "type": "inductor",
       "label": "L2 10 mH",
       "props": {
-        "inductance_h": 0.01
+        "inductance_h": 0.01,
+        "resistance_ohm": 5
       }
     }
   ],
