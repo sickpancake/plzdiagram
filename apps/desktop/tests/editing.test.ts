@@ -7,6 +7,7 @@ import {
   parsePropertyInput,
   propertyInputValue,
   removeSeriesPart,
+  rotatePart,
   updateNodeDetails,
 } from "../src/editing.ts";
 import type { CatalogPart } from "../src/backend.ts";
@@ -130,6 +131,13 @@ test("removeSeriesPart drops a parallel branch without shorting the other branch
 test("insertSeriesPart rejects parts without a series connection", () => {
   assert.equal(insertSeriesPart(spec, "missing", "resistor", catalog), undefined);
   assert.equal(insertSeriesPart({ ...spec, edges: [] }, "B1", "resistor", catalog), undefined);
+});
+
+test("rotatePart swaps both pin connections", () => {
+  const rotated = rotatePart(spec, "R1", catalog);
+  assert.deepEqual(rotated?.edges, [{ from: "B1.positive", to: "R1.b" }]);
+  assert.deepEqual(spec.edges, [{ from: "B1.positive", to: "R1.a" }]);
+  assert.equal(rotatePart(spec, "missing", catalog), undefined);
 });
 
 test("nextNodeId chooses the first free conventional designator", () => {

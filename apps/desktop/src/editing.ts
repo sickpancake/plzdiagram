@@ -159,6 +159,39 @@ export function removeSeriesPart(
   return spec;
 }
 
+export function rotatePart(
+  source: DiagramSpec,
+  id: string,
+  catalog: CatalogPart[],
+): DiagramSpec | undefined {
+  const node = source.nodes.find((item) => item.id === id);
+  const part = catalog.find((item) => item.kind === node?.type);
+  if (!node || part?.ports.length !== 2) return undefined;
+
+  const [firstPort, secondPort] = part.ports;
+  const first = `${id}.${firstPort}`;
+  const second = `${id}.${secondPort}`;
+  const spec = copySpec(source);
+  let changed = false;
+  for (const edge of spec.edges ?? []) {
+    if (edge.from === first) {
+      edge.from = second;
+      changed = true;
+    } else if (edge.from === second) {
+      edge.from = first;
+      changed = true;
+    }
+    if (edge.to === first) {
+      edge.to = second;
+      changed = true;
+    } else if (edge.to === second) {
+      edge.to = first;
+      changed = true;
+    }
+  }
+  return changed ? spec : undefined;
+}
+
 export function updateNodeDetails(
   source: DiagramSpec,
   id: string,

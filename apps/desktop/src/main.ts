@@ -20,8 +20,10 @@ import {
   parsePropertyInput,
   propertyInputValue,
   removeSeriesPart,
+  rotatePart,
   updateNodeDetails,
 } from "./editing";
+import { DocumentHistory } from "./history";
 import type { ResolvedLayout } from "./generated/layout";
 import type { DiagramSpec } from "./generated/spec";
 import { counts, displayJson, findNode, formatSpec, parseSpec } from "./spec";
@@ -54,8 +56,6 @@ root.innerHTML = `
           <option value="parallel">parallel</option>
         </select>
         <button id="add-part-button" type="button" disabled>Insert part</button>
-        <button id="format-button" type="button">Format</button>
-        <button id="copy-button" type="button">Copy JSON</button>
         <button id="render-button" class="primary" type="button">Render</button>
       </div>
     </header>
@@ -68,6 +68,12 @@ root.innerHTML = `
             <p id="spec-counts">No valid spec</p>
           </div>
           <span class="editor-language">JSON</span>
+        </div>
+        <div class="editor-toolbar" aria-label="Document actions">
+          <button id="undo-button" type="button" disabled>Undo</button>
+          <button id="redo-button" type="button" disabled>Redo</button>
+          <button id="format-button" type="button">Format</button>
+          <button id="copy-button" type="button">Copy JSON</button>
         </div>
         <textarea id="editor" spellcheck="false" aria-label="Diagram JSON editor"></textarea>
         <div class="editor-status">
@@ -135,6 +141,8 @@ const insertMode = element<HTMLSelectElement>("#insert-mode");
 const addPartButton = element<HTMLButtonElement>("#add-part-button");
 const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
+const undoButton = element<HTMLButtonElement>("#undo-button");
+const redoButton = element<HTMLButtonElement>("#redo-button");
 const renderButton = element<HTMLButtonElement>("#render-button");
 const specCounts = element<HTMLElement>("#spec-counts");
 const cursorPosition = element<HTMLElement>("#cursor-position");
@@ -163,10 +171,13 @@ let selectedNode: string | undefined;
 let renderTimer: number | undefined;
 let renderRevision = 0;
 let toastTimer: number | undefined;
+let typingTimer: number | undefined;
+let typingSnapshot: string | undefined;
 let zoom = 1;
 let panX = 0;
 let panY = 0;
 let autoFit = true;
+const history = new DocumentHistory();
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"]/g, (character) => {
@@ -202,6 +213,52 @@ function savedDocument(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function updateHistoryButtons() {
+  undoButton.disabled = !history.canUndo;
+  redoButton.disabled = !history.canRedo;
+}
+
+function flushTypingHistory() {
+  window.clearTimeout(typingTimer);
+  typingTimer = undefined;
+  if (typingSnapshot !== undefined) {
+    history.record(typingSnapshot, editor.value);
+    typingSnapshot = undefined;
+    updateHistoryButtons();
+  }
+}
+
+function writeDocument(source: string) {
+  editor.value = source;
+  saveDocument();
+  updateDocumentState();
+  updateCursor();
+  scheduleRefresh(0);
+}
+
+function commitDocument(source: string) {
+  flushTypingHistory();
+  history.record(editor.value, source);
+  writeDocument(source);
+  updateHistoryButtons();
+}
+
+function undoDocument() {
+  flushTypingHistory();
+  const previous = history.undo(editor.value);
+  if (previous === undefined) return;
+  writeDocument(previous);
+  updateHistoryButtons();
+}
+
+function redoDocument() {
+  flushTypingHistory();
+  const next = history.redo(editor.value);
+  if (next === undefined) return;
+  writeDocument(next);
+  updateHistoryButtons();
 }
 
 function updateDocumentState() {
@@ -481,11 +538,18 @@ function renderInspector() {
         <span>Label</span>
         <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label" />
       </label>
-      ${
-        insertableParts().some((part) => part.kind === node.type)
-          ? `<button class="danger-button" data-action="delete" type="button">Delete part</button>`
-          : ""
-      }
+      <div class="inspector-actions">
+        ${
+          catalog.find((part) => part.kind === node.type)?.ports.length === 2
+            ? `<button data-action="rotate" type="button">Rotate part</button>`
+            : ""
+        }
+        ${
+          insertableParts().some((part) => part.kind === node.type)
+            ? `<button class="danger-button" data-action="delete" type="button">Delete part</button>`
+            : ""
+        }
+      </div>
     </section>
     <section>
       <h2>Properties</h2>
@@ -546,21 +610,13 @@ async function refresh() {
 function loadExample(id: string) {
   const example = examples.find((item) => item.id === id);
   if (!example) return;
-  editor.value = example.source;
-  saveDocument();
   selectedNode = undefined;
   autoFit = true;
-  updateDocumentState();
-  updateCursor();
-  scheduleRefresh(0);
+  commitDocument(example.source);
 }
 
 function replaceDocument(spec: DiagramSpec) {
-  editor.value = `${JSON.stringify(spec, null, 2)}\n`;
-  saveDocument();
-  updateDocumentState();
-  updateCursor();
-  scheduleRefresh(0);
+  commitDocument(`${JSON.stringify(spec, null, 2)}\n`);
 }
 
 function insertPart() {
@@ -574,6 +630,16 @@ function insertPart() {
   selectedNode = result.id;
   autoFit = true;
   replaceDocument(result.spec);
+}
+
+function rotateSelectedPart() {
+  if (!latestSpec || !selectedNode) return;
+  const updated = rotatePart(latestSpec, selectedNode, catalog);
+  if (!updated) {
+    setStatus("Rotate needs a wired two-pin part", "error");
+    return;
+  }
+  replaceDocument(updated);
 }
 
 function deleteSelectedPart() {
@@ -681,13 +747,12 @@ async function boot() {
     updateInsertState();
     const saved = savedDocument();
     if (saved) {
-      editor.value = saved;
-      updateDocumentState();
-      updateCursor();
-      scheduleRefresh(0);
+      writeDocument(saved);
     } else if (examples[0]) {
       exampleSelect.value = examples[0].id;
-      loadExample(examples[0].id);
+      selectedNode = undefined;
+      autoFit = true;
+      writeDocument(examples[0].source);
     }
   } catch (error) {
     const command = commandError(error);
@@ -696,6 +761,11 @@ async function boot() {
   }
 }
 
+editor.addEventListener("beforeinput", () => {
+  typingSnapshot ??= editor.value;
+  window.clearTimeout(typingTimer);
+  typingTimer = window.setTimeout(flushTypingHistory, 700);
+});
 editor.addEventListener("input", () => {
   saveDocument();
   updateDocumentState();
@@ -706,10 +776,13 @@ editor.addEventListener("keyup", updateCursor);
 editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
+undoButton.addEventListener("click", undoDocument);
+redoButton.addEventListener("click", redoDocument);
 exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
 addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
+  if (target?.closest("[data-action='rotate']")) rotateSelectedPart();
   if (target?.closest("[data-action='delete']")) deleteSelectedPart();
 });
 inspector.addEventListener("change", (event) => {
@@ -721,10 +794,7 @@ inspector.addEventListener("change", (event) => {
 formatButton.addEventListener("click", () => {
   const formatted = formatSpec(editor.value);
   if (!formatted) return;
-  editor.value = formatted;
-  saveDocument();
-  updateDocumentState();
-  scheduleRefresh(0);
+  commitDocument(formatted);
 });
 copyButton.addEventListener("click", () => void copyJson());
 renderButton.addEventListener("click", () => scheduleRefresh(0));
@@ -789,6 +859,22 @@ viewport.addEventListener(
 );
 window.addEventListener("resize", () => {
   if (autoFit) fitDiagram();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key === "z") {
+    event.preventDefault();
+    if (event.shiftKey) {
+      redoDocument();
+    } else {
+      undoDocument();
+    }
+  } else if (key === "y" && event.ctrlKey) {
+    event.preventDefault();
+    redoDocument();
+  }
 });
 
 void boot();

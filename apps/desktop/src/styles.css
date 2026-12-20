@@ -188,7 +188,7 @@ button.primary {
 
 .editor-panel {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -222,6 +222,22 @@ p {
 .preview-toolbar p {
   margin-top: 3px;
   color: var(--muted);
+  font-size: 11px;
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding: 8px 10px;
+}
+
+.editor-toolbar button {
+  height: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+  padding: 0 9px;
   font-size: 11px;
 }
 
@@ -608,6 +624,16 @@ p {
   margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.inspector-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.inspector-actions button:only-child {
+  grid-column: 1 / -1;
 }
 
 .danger-button {
