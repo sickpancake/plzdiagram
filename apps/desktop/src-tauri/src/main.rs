@@ -2,6 +2,8 @@
 
 use plzdiagram_core::{DiagramSpec, Issue, ResolvedLayout};
 use serde::Serialize;
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::Manager;
 
 #[derive(Debug, Serialize)]
 struct CommandError {
@@ -56,6 +58,62 @@ fn resolve_layout(source: &str) -> Result<ResolvedLayout, CommandError> {
     let spec = parse_spec(source)?;
     plzdiagram_domains::electrical::layout::layout(&spec)
         .map_err(|issues| CommandError::issues("resolve the layout", issues))
+}
+
+fn command_error(code: &'static str, message: impl Into<String>) -> CommandError {
+    CommandError {
+        code,
+        message: message.into(),
+        issues: Vec::new(),
+    }
+}
+
+fn write_download(
+    app: &tauri::AppHandle,
+    extension: &str,
+    bytes: &[u8],
+) -> Result<String, CommandError> {
+    let downloads = app.path().download_dir().map_err(|error| {
+        command_error(
+            "export_failed",
+            format!("Cannot find the Downloads folder: {error}."),
+        )
+    })?;
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| {
+            command_error(
+                "export_failed",
+                format!("The system clock is invalid: {error}."),
+            )
+        })?
+        .as_millis();
+    let path = downloads.join(format!("plzdiagram-{millis}.{extension}"));
+    std::fs::write(&path, bytes).map_err(|error| {
+        command_error(
+            "export_failed",
+            format!("Cannot write {}: {error}.", path.display()),
+        )
+    })?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+fn export_svg(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
+    let svg = render_svg(source)?;
+    write_download(&app, "svg", svg.as_bytes())
+}
+
+#[tauri::command]
+fn export_layout(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
+    let layout = resolve_layout(source)?;
+    let bytes = serde_json::to_vec_pretty(&layout).map_err(|error| {
+        command_error(
+            "export_failed",
+            format!("Cannot encode the resolved layout as JSON: {error}."),
+        )
+    })?;
+    write_download(&app, "layout.json", &bytes)
 }
 
 #[derive(Serialize)]
@@ -146,6 +204,8 @@ fn list_examples() -> Vec<Example> {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            export_layout,
+            export_svg,
             list_catalog,
             list_examples,
             render_svg,

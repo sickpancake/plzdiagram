@@ -408,6 +408,29 @@ p {
   display: none;
 }
 
+.toast {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  z-index: 5;
+  overflow: hidden;
+  border: 1px solid rgb(115 224 194 / 34%);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgb(13 20 35 / 94%);
+  box-shadow: var(--shadow);
+  color: var(--accent);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
 .side-panel {
   display: grid;
   grid-template-rows: minmax(180px, 42%) 1fr;

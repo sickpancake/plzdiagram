@@ -1,6 +1,8 @@
 import "./styles.css";
 import {
   commandError,
+  exportLayout,
+  exportSvg,
   listCatalog,
   listExamples,
   renderSvg,
@@ -23,6 +25,8 @@ import type { DiagramSpec } from "./generated/spec";
 import { counts, displayJson, findNode, formatSpec, parseSpec } from "./spec";
 
 type IssueItem = Issue & { source: "validation" | "layout" };
+
+const DOCUMENT_KEY = "plzdiagram.document";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing #app");
@@ -78,6 +82,8 @@ root.innerHTML = `
             <span id="zoom-label" class="zoom-label">100%</span>
             <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
             <button id="fit-button" type="button">Fit</button>
+            <button id="export-svg" type="button" title="Export the rendered SVG to Downloads">SVG</button>
+            <button id="export-layout" type="button" title="Export the resolved layout JSON to Downloads">Layout</button>
           </div>
         </div>
         <div id="viewport" class="viewport" aria-label="Interactive circuit canvas">
@@ -86,6 +92,7 @@ root.innerHTML = `
             <strong>No drawing yet</strong>
             <span>Fix the issues or render a valid circuit.</span>
           </div>
+          <div id="toast" class="toast" role="status" hidden></div>
         </div>
       </section>
 
@@ -129,6 +136,9 @@ const zoomOut = element<HTMLButtonElement>("#zoom-out");
 const zoomIn = element<HTMLButtonElement>("#zoom-in");
 const zoomLabel = element<HTMLElement>("#zoom-label");
 const fitButton = element<HTMLButtonElement>("#fit-button");
+const exportSvgButton = element<HTMLButtonElement>("#export-svg");
+const exportLayoutButton = element<HTMLButtonElement>("#export-layout");
+const toast = element<HTMLElement>("#toast");
 const viewport = element<HTMLElement>("#viewport");
 const stage = element<HTMLElement>("#stage");
 const emptyState = element<HTMLElement>("#empty-state");
@@ -143,6 +153,7 @@ let latestLayout: ResolvedLayout | undefined;
 let selectedNode: string | undefined;
 let renderTimer: number | undefined;
 let renderRevision = 0;
+let toastTimer: number | undefined;
 let zoom = 1;
 let panX = 0;
 let panY = 0;
@@ -166,6 +177,22 @@ function escapeHtml(value: string): string {
 function setStatus(text: string, tone: "working" | "ok" | "error" | "stale") {
   statusPill.textContent = text;
   statusPill.className = `status-pill ${tone}`;
+}
+
+function saveDocument() {
+  try {
+    localStorage.setItem(DOCUMENT_KEY, editor.value);
+  } catch {
+    // Persistence is a convenience; rendering must keep working without it.
+  }
+}
+
+function savedDocument(): string | undefined {
+  try {
+    return localStorage.getItem(DOCUMENT_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function updateDocumentState() {
@@ -511,6 +538,7 @@ function loadExample(id: string) {
   const example = examples.find((item) => item.id === id);
   if (!example) return;
   editor.value = example.source;
+  saveDocument();
   selectedNode = undefined;
   autoFit = true;
   updateDocumentState();
@@ -520,6 +548,7 @@ function loadExample(id: string) {
 
 function replaceDocument(spec: DiagramSpec) {
   editor.value = `${JSON.stringify(spec, null, 2)}\n`;
+  saveDocument();
   updateDocumentState();
   updateCursor();
   scheduleRefresh(0);
@@ -574,6 +603,30 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   replaceDocument(updateNodeDetails(latestSpec, selectedNode, label, props));
 }
 
+function showToast(message: string) {
+  toast.textContent = message;
+  toast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toast.hidden = true;
+  }, 4500);
+}
+
+async function exportDocument(kind: "svg" | "layout") {
+  const label = kind === "svg" ? "SVG" : "Layout JSON";
+  try {
+    setStatus("Exporting", "working");
+    const path = await (kind === "svg" ? exportSvg(editor.value) : exportLayout(editor.value));
+    const filename = path.split(/[\/]/).pop() ?? path;
+    showToast(`${label} saved to Downloads as ${filename}`);
+    setStatus("Exported", "ok");
+  } catch (error) {
+    const command = commandError(error);
+    showToast(command.message);
+    setStatus("Export failed", "error");
+  }
+}
+
 async function copyJson() {
   try {
     await navigator.clipboard.writeText(editor.value);
@@ -615,7 +668,13 @@ async function boot() {
       }),
     );
     updateInsertState();
-    if (examples[0]) {
+    const saved = savedDocument();
+    if (saved) {
+      editor.value = saved;
+      updateDocumentState();
+      updateCursor();
+      scheduleRefresh(0);
+    } else if (examples[0]) {
       exampleSelect.value = examples[0].id;
       loadExample(examples[0].id);
     }
@@ -627,6 +686,7 @@ async function boot() {
 }
 
 editor.addEventListener("input", () => {
+  saveDocument();
   updateDocumentState();
   updateCursor();
   scheduleRefresh();
@@ -651,12 +711,15 @@ formatButton.addEventListener("click", () => {
   const formatted = formatSpec(editor.value);
   if (!formatted) return;
   editor.value = formatted;
+  saveDocument();
   updateDocumentState();
   scheduleRefresh(0);
 });
 copyButton.addEventListener("click", () => void copyJson());
 renderButton.addEventListener("click", () => scheduleRefresh(0));
 fitButton.addEventListener("click", fitDiagram);
+exportSvgButton.addEventListener("click", () => void exportDocument("svg"));
+exportLayoutButton.addEventListener("click", () => void exportDocument("layout"));
 zoomOut.addEventListener("click", () => zoomButton(1 / 1.25));
 zoomIn.addEventListener("click", () => zoomButton(1.25));
 

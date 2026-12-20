@@ -32,6 +32,10 @@ export interface CatalogPart {
   properties: CatalogProperty[];
 }
 
+export const exportLayout = (source: string) =>
+  invoke<string>("export_layout", { source });
+export const exportSvg = (source: string) =>
+  invoke<string>("export_svg", { source });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const listExamples = () => invoke<Example[]>("list_examples");
 export const validateSpec = (source: string) =>
