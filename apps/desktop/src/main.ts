@@ -146,7 +146,7 @@ root.innerHTML = `
           <div id="stage" class="stage"></div>
           <div id="empty-state" class="empty-state">
             <strong>No drawing yet</strong>
-            <span>Fix the issues or render a valid circuit.</span>
+            <span>Fix the issues, render a valid circuit, or drop a spec JSON file here.</span>
           </div>
           <div id="toast" class="toast" role="status" hidden></div>
         </div>
@@ -1749,7 +1749,15 @@ window.addEventListener("keydown", (event) => {
 
 void getCurrentWebview()
   .onDragDropEvent((event) => {
-    if (event.payload.type !== "drop") return;
+    if (event.payload.type === "enter") {
+      viewport.classList.add("drop-target");
+      return;
+    }
+    if (event.payload.type !== "drop") {
+      if (event.payload.type === "leave") viewport.classList.remove("drop-target");
+      return;
+    }
+    viewport.classList.remove("drop-target");
     const path = specDropPath(event.payload.paths);
     if (path) {
       void openDroppedSpec(path);
