@@ -521,6 +521,8 @@ test("measurementText scales electrical units", () => {
   assert.equal(measurementText(0.003, "A"), "3 mA");
   assert.equal(measurementText(0.0000022, "A"), "2.2 µA");
   assert.equal(measurementText(0.17234, "W"), "172 mW");
+  assert.equal(measurementText(2000, "Ω"), "2 kΩ");
+  assert.equal(measurementText(1_200_000, "Ω"), "1.2 MΩ");
   assert.equal(measurementText(-9, "V"), "-9 V");
 });
 

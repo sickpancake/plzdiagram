@@ -76,11 +76,15 @@ export function steadyStateExplanation(type: string): string | undefined {
 export function measurementText(value: number, unit: string): string {
   const magnitude = Math.abs(value);
   const [scaled, prefix] =
-    magnitude > 0 && magnitude < 0.001
-      ? [value * 1_000_000, "µ"]
-      : magnitude > 0 && magnitude < 1
-        ? [value * 1_000, "m"]
-        : [value, ""];
+    magnitude >= 1_000_000
+      ? [value / 1_000_000, "M"]
+      : magnitude >= 1_000
+        ? [value / 1_000, "k"]
+        : magnitude > 0 && magnitude < 0.001
+          ? [value * 1_000_000, "µ"]
+          : magnitude > 0 && magnitude < 1
+            ? [value * 1_000, "m"]
+            : [value, ""];
   const digits = Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2;
   const text = scaled
     .toFixed(digits)

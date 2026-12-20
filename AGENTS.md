@@ -53,8 +53,8 @@ Built:
   `across` path), ground taps on a chosen pin, parallel branch duplication,
   deletion/rotation/replacement, reference-safe renaming, undo/redo and a component
   inspector that edits labels and catalog-backed properties and shows nominal
-  DC operating-point values plus whole-circuit power balance when the ideal
-  linear circuit can be solved. Optional drawing annotations show those values,
+  DC operating-point values plus whole-circuit power balance and equivalent load
+  when the ideal linear circuit can be solved. Optional drawing annotations show those values,
   conventional current direction arrows and voltage-colored wires, and can be
   embedded in SVG, PNG and PDF exports. Presentation settings control the document title,
   text size and contrast in the preview and exports. Inserted parts receive sensible editable

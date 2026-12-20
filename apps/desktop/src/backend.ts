@@ -42,6 +42,7 @@ export interface OperatingPointValues {
   status: "incomplete" | "short" | "complete";
   parts: OperatingPartValues[];
   wireVoltages: (number | null)[];
+  loadResistanceOhm?: number;
   suppliedPowerW?: number;
   absorbedPowerW?: number;
 }

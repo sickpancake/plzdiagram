@@ -869,10 +869,11 @@ function circuitOperatingSection(): string {
       <section>
         <h2>Circuit power</h2>
         <dl class="detail-grid">
+          ${latestOperatingPoint.loadResistanceOhm !== undefined ? `<dt>Equivalent load</dt><dd>${measurementText(latestOperatingPoint.loadResistanceOhm, "Ω")}</dd>` : ""}
           <dt>Supplied</dt><dd>${measurementText(latestOperatingPoint.suppliedPowerW, "W")}</dd>
           <dt>Absorbed</dt><dd>${measurementText(latestOperatingPoint.absorbedPowerW, "W")}</dd>
         </dl>
-        <p class="muted-text">Ideal linear steady state</p>
+        <p class="muted-text">Ideal linear steady state; equivalent load excludes battery internal resistance</p>
       </section>`;
   }
   const reason =

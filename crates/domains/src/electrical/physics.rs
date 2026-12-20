@@ -47,6 +47,8 @@ pub struct NominalOperatingPoint {
     pub parts: Vec<NominalPartValues>,
     /// Potential of each wire's net in volts, aligned with the input edges.
     pub wire_voltages: Vec<Option<f64>>,
+    /// Finite equivalent resistance of the external load in ohms, when there is one.
+    pub load_resistance_ohm: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +101,7 @@ enum OperatingPoint {
     Complete {
         analysis: Analysis,
         circuit: Circuit,
+        load_resistance: Option<f64>,
     },
 }
 
@@ -187,7 +190,11 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
                 entry: 0,
             });
             assign_open(&tree, spec, &circuit, source_voltage, 0.0, &mut analysis);
-            return OperatingPoint::Complete { analysis, circuit };
+            return OperatingPoint::Complete {
+                analysis,
+                circuit,
+                load_resistance: None,
+            };
         }
         Load::Unknown => return OperatingPoint::Incomplete,
     };
@@ -221,7 +228,11 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         Some(current),
         &mut analysis,
     );
-    OperatingPoint::Complete { analysis, circuit }
+    OperatingPoint::Complete {
+        analysis,
+        circuit,
+        load_resistance: Some(load_resistance),
+    }
 }
 
 fn has_unknown_part(tree: &Tree, spec: &DiagramSpec) -> bool {
@@ -896,13 +907,19 @@ pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
             status: NominalStatus::Incomplete,
             parts: Vec::new(),
             wire_voltages: vec![None; spec.edges.len()],
+            load_resistance_ohm: None,
         },
         OperatingPoint::Short { .. } => NominalOperatingPoint {
             status: NominalStatus::Short,
             parts: Vec::new(),
             wire_voltages: vec![None; spec.edges.len()],
+            load_resistance_ohm: None,
         },
-        OperatingPoint::Complete { analysis, circuit } => {
+        OperatingPoint::Complete {
+            analysis,
+            circuit,
+            load_resistance,
+        } => {
             let parts = spec
                 .nodes
                 .iter()
@@ -942,6 +959,7 @@ pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
                 status: NominalStatus::Complete,
                 parts,
                 wire_voltages,
+                load_resistance_ohm: load_resistance,
             }
         }
     }
@@ -962,7 +980,9 @@ pub(super) fn check(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
                 "Add a resistor or another current-limiting part in series, or open the switch.",
             ));
         }
-        OperatingPoint::Complete { analysis, circuit } => {
+        OperatingPoint::Complete {
+            analysis, circuit, ..
+        } => {
             check_ratings(spec, &analysis, issues);
             check_meters(spec, &analysis, &circuit, issues);
         }
