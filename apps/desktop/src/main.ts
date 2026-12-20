@@ -22,6 +22,7 @@ import {
   parsePropertyInput,
   propertyInputValue,
   removeSeriesPart,
+  replacePartKind,
   rotatePart,
   updateNodeDetails,
 } from "./editing";
@@ -543,9 +544,24 @@ function renderInspector() {
     }
   }
 
+  const replaceable = insertableParts().some((part) => part.kind === node.type);
+  const typeControl = replaceable
+    ? `<label class="type-field">
+        <span>Type</span>
+        <select data-edit="kind">
+          ${insertableParts()
+            .map(
+              (part) =>
+                `<option value="${escapeHtml(part.kind)}"${part.kind === node.type ? " selected" : ""}>${escapeHtml(part.kind)}</option>`,
+            )
+            .join("")}
+        </select>
+      </label>`
+    : `<span class="component-type">${escapeHtml(node.type)}</span>`;
+
   inspector.innerHTML = `
     <section class="component-summary">
-      <span class="component-type">${escapeHtml(node.type)}</span>
+      ${typeControl}
       <h2>${escapeHtml(node.id)}</h2>
       <label class="label-field">
         <span>Label</span>
@@ -674,6 +690,15 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
 
   const props = { ...((node.props ?? {}) as Record<string, unknown>) };
   let label = node.label ?? undefined;
+  if (target.dataset.edit === "kind") {
+    const updated = replacePartKind(latestSpec, selectedNode, target.value, catalog);
+    if (!updated) {
+      setStatus("Cannot replace this part", "error");
+      return;
+    }
+    replaceDocument(updated);
+    return;
+  }
   if (target.dataset.edit === "label") {
     label = target.value;
   } else if (target.dataset.prop) {

@@ -192,6 +192,44 @@ export function rotatePart(
   return changed ? spec : undefined;
 }
 
+export function replacePartKind(
+  source: DiagramSpec,
+  id: string,
+  newKind: string,
+  catalog: CatalogPart[],
+): DiagramSpec | undefined {
+  const node = source.nodes.find((item) => item.id === id);
+  const oldPart = catalog.find((item) => item.kind === node?.type);
+  const newPart = catalog.find((item) => item.kind === newKind);
+  if (
+    !node ||
+    node.type === newKind ||
+    oldPart?.ports.length !== 2 ||
+    newPart?.ports.length !== 2
+  ) {
+    return undefined;
+  }
+
+  const spec = copySpec(source);
+  const editNode = spec.nodes.find((item) => item.id === id)!;
+  editNode.type = newKind;
+  const allowedProps = new Set(newPart.properties.map((property) => property.name));
+  editNode.props = Object.fromEntries(
+    Object.entries((editNode.props ?? {}) as Record<string, unknown>).filter(([name]) =>
+      allowedProps.has(name),
+    ),
+  );
+
+  const portMap = new Map(
+    oldPart.ports.map((port, index) => [`${id}.${port}`, `${id}.${newPart.ports[index]}`]),
+  );
+  for (const edge of spec.edges ?? []) {
+    edge.from = portMap.get(edge.from) ?? edge.from;
+    edge.to = portMap.get(edge.to) ?? edge.to;
+  }
+  return spec;
+}
+
 export function updateNodeDetails(
   source: DiagramSpec,
   id: string,

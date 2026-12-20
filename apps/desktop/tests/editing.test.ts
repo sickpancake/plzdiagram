@@ -7,6 +7,7 @@ import {
   parsePropertyInput,
   propertyInputValue,
   removeSeriesPart,
+  replacePartKind,
   rotatePart,
   updateNodeDetails,
 } from "../src/editing.ts";
@@ -15,7 +16,19 @@ import type { DiagramSpec } from "../src/generated/spec.ts";
 
 const catalog: CatalogPart[] = [
   { kind: "battery", ports: ["positive", "negative"], properties: [] },
-  { kind: "resistor", ports: ["a", "b"], properties: [] },
+  {
+    kind: "resistor",
+    ports: ["a", "b"],
+    properties: [{ name: "resistance_ohm", argument: "nonnegative", choices: [] }],
+  },
+  {
+    kind: "lamp",
+    ports: ["a", "b"],
+    properties: [
+      { name: "resistance_ohm", argument: "nonnegative", choices: [] },
+      { name: "power_w", argument: "positive", choices: [] },
+    ],
+  },
   { kind: "led", ports: ["anode", "cathode"], properties: [] },
 ];
 
@@ -131,6 +144,25 @@ test("removeSeriesPart drops a parallel branch without shorting the other branch
 test("insertSeriesPart rejects parts without a series connection", () => {
   assert.equal(insertSeriesPart(spec, "missing", "resistor", catalog), undefined);
   assert.equal(insertSeriesPart({ ...spec, edges: [] }, "B1", "resistor", catalog), undefined);
+});
+
+test("replacePartKind remaps pins by position and keeps shared properties", () => {
+  const source: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "LA1", type: "lamp", props: { resistance_ohm: 12, power_w: 3 } },
+    ],
+    edges: [{ from: "B1.positive", to: "LA1.a" }],
+  };
+  const replaced = replacePartKind(source, "LA1", "resistor", catalog);
+  assert.equal(replaced?.nodes[1]?.type, "resistor");
+  assert.deepEqual(replaced?.nodes[1]?.props, { resistance_ohm: 12 });
+  assert.deepEqual(replaced?.edges, [{ from: "B1.positive", to: "LA1.a" }]);
+
+  const polar = replacePartKind(source, "LA1", "led", catalog);
+  assert.deepEqual(polar?.edges, [{ from: "B1.positive", to: "LA1.anode" }]);
+  assert.equal(replacePartKind(source, "LA1", "lamp", catalog), undefined);
 });
 
 test("rotatePart swaps both pin connections", () => {
