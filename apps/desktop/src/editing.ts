@@ -49,6 +49,14 @@ export function propertyDisplayName(name: string): string {
 
 
 
+
+export function adjacentNodeId(ids: string[], current: string | undefined, direction: number): string | undefined {
+  if (ids.length === 0 || direction === 0) return undefined;
+  const index = current === undefined ? -1 : ids.indexOf(current);
+  if (index === -1) return direction > 0 ? ids[0] : ids[ids.length - 1];
+  return ids[(index + direction + ids.length) % ids.length];
+}
+
 export function steadyStateExplanation(type: string): string | undefined {
   if (type === "capacitor") {
     return "An ideal capacitor is an open circuit in DC steady state; these are final values, not the charging transient.";

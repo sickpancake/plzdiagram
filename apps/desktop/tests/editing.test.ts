@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  adjacentNodeId,
   currentArrowEndpoints,
   duplicateParallelPart,
   insertGround,
@@ -424,6 +425,15 @@ test("updateSpecTitle sets or clears the document title", () => {
 });
 
 
+
+
+test("adjacentNodeId cycles through the component order", () => {
+  assert.equal(adjacentNodeId(["B1", "R1", "R2"], undefined, 1), "B1");
+  assert.equal(adjacentNodeId(["B1", "R1", "R2"], undefined, -1), "R2");
+  assert.equal(adjacentNodeId(["B1", "R1", "R2"], "R2", 1), "B1");
+  assert.equal(adjacentNodeId(["B1", "R1", "R2"], "B1", -1), "R2");
+  assert.equal(adjacentNodeId([], undefined, 1), undefined);
+});
 
 test("currentArrowEndpoints follow the sign on the first catalog port", () => {
   assert.deepEqual(currentArrowEndpoints([10, 0], [0, 0], 0.003), [[-14, 0], [-4, 0]]);

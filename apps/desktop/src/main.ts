@@ -20,6 +20,7 @@ import {
   type OperatingPointValues,
 } from "./backend";
 import {
+  adjacentNodeId,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -658,6 +659,12 @@ function selectNode(id: string | undefined) {
   selectedNode = id;
   highlightSelection();
   renderInspector();
+}
+
+
+function selectAdjacentPart(direction: number) {
+  if (!latestSpec) return;
+  selectNode(adjacentNodeId(latestSpec.nodes.map((node) => node.id), selectedNode, direction));
 }
 
 function highlightSelection() {
@@ -1406,6 +1413,16 @@ window.addEventListener("keydown", (event) => {
     }
     if (key === "escape") {
       selectNode(undefined);
+      return;
+    }
+    if (key === "arrowright" || key === "arrowdown") {
+      event.preventDefault();
+      selectAdjacentPart(1);
+      return;
+    }
+    if (key === "arrowleft" || key === "arrowup") {
+      event.preventDefault();
+      selectAdjacentPart(-1);
       return;
     }
     if (key === "+" || key === "=") {
