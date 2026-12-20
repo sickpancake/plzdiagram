@@ -39,6 +39,7 @@ type IssueItem = Issue & { source: "validation" | "layout" };
 
 const DOCUMENT_KEY = "plzdiagram.document";
 const DOCUMENT_PATH_KEY = "plzdiagram.documentPath";
+const DOCUMENT_SAVED_SOURCE_KEY = "plzdiagram.documentSavedSource";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (!root) throw new Error("missing #app");
@@ -194,6 +195,7 @@ let latestSpec: DiagramSpec | undefined;
 let latestLayout: ResolvedLayout | undefined;
 let selectedNode: string | undefined;
 let documentPath: string | undefined;
+let savedFileSource: string | undefined;
 let renderTimer: number | undefined;
 let renderRevision = 0;
 let toastTimer: number | undefined;
@@ -256,6 +258,28 @@ function savedDocumentPath(): string | undefined {
   }
 }
 
+function persistedFileSource(): string | undefined {
+  try {
+    return localStorage.getItem(DOCUMENT_SAVED_SOURCE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function setLinkedFile(path: string | undefined, source: string | undefined) {
+  documentPath = path;
+  savedFileSource = source;
+  try {
+    if (path && source !== undefined) {
+      localStorage.setItem(DOCUMENT_SAVED_SOURCE_KEY, source);
+    } else {
+      localStorage.removeItem(DOCUMENT_SAVED_SOURCE_KEY);
+    }
+  } catch {
+    // Persistence is a convenience; rendering must keep working without it.
+  }
+}
+
 function updateHistoryButtons() {
   undoButton.disabled = !history.canUndo;
   redoButton.disabled = !history.canRedo;
@@ -313,8 +337,22 @@ function redoDocument() {
 function updateDocumentState() {
   latestSpec = parseSpec(editor.value);
   specCounts.textContent = counts(latestSpec);
-  documentState.textContent = latestSpec ? "Valid JSON" : "Invalid JSON";
-  documentState.className = latestSpec ? "ok-text" : "error-text";
+  if (!latestSpec) {
+    documentState.textContent = "Invalid JSON";
+    documentState.className = "error-text";
+  } else if (documentPath && editor.value !== savedFileSource) {
+    documentState.textContent = "Unsaved changes";
+    documentState.className = "warning-text";
+  } else if (documentPath) {
+    documentState.textContent = "Saved";
+    documentState.className = "ok-text";
+  } else {
+    documentState.textContent = "Valid JSON";
+    documentState.className = "ok-text";
+  }
+
+  const example = examples.find((item) => item.source === editor.value);
+  exampleSelect.value = example?.id ?? "";
 }
 
 function updateCursor() {
@@ -735,7 +773,7 @@ async function refresh() {
 function loadExample(id: string) {
   const example = examples.find((item) => item.id === id);
   if (!example) return;
-  documentPath = undefined;
+  setLinkedFile(undefined, undefined);
   selectedNode = undefined;
   autoFit = true;
   commitDocument(example.source);
@@ -874,7 +912,7 @@ async function openDocumentFile() {
   try {
     const opened = await openSpecFile();
     if (!opened) return;
-    documentPath = opened.path;
+    setLinkedFile(opened.path, opened.source);
     selectedNode = undefined;
     autoFit = true;
     commitDocument(opened.source);
@@ -888,8 +926,9 @@ async function saveDocumentFile(saveAs = false) {
   try {
     const path = await saveSpecFile(editor.value, saveAs ? undefined : documentPath);
     if (!path) return;
-    documentPath = path;
+    setLinkedFile(path, editor.value);
     saveDocument();
+    updateDocumentState();
     showToast(`Spec saved as ${pathFilename(path)}`);
   } catch (error) {
     showToast(commandError(error).message);
@@ -920,7 +959,12 @@ async function boot() {
     const [loadedExamples, loadedCatalog] = await Promise.all([listExamples(), listCatalog()]);
     examples = loadedExamples;
     catalog = loadedCatalog;
+    const custom = document.createElement("option");
+    custom.value = "";
+    custom.textContent = "Custom document";
+    custom.disabled = true;
     exampleSelect.replaceChildren(
+      custom,
       ...examples.map((example) => {
         const option = document.createElement("option");
         option.value = example.id;
@@ -932,6 +976,7 @@ async function boot() {
     const saved = savedDocument();
     if (saved) {
       documentPath = savedDocumentPath();
+      savedFileSource = persistedFileSource();
       writeDocument(saved);
     } else if (examples[0]) {
       exampleSelect.value = examples[0].id;
