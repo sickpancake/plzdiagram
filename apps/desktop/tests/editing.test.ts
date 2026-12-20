@@ -63,6 +63,7 @@ test("insertSeriesPart splices a two-pin part into an existing wire", () => {
     result?.spec.nodes.map((node) => node.id),
     ["B1", "R2", "R1"],
   );
+  assert.deepEqual(result?.spec.nodes[1]?.props, { resistance_ohm: 1000, power_w: 0.25 });
   assert.equal(spec.edges?.length, 1);
 });
 
@@ -198,7 +199,11 @@ test("insertParallelPart wires a voltmeter across the selected part", () => {
   };
   const result = insertParallelPart(loop, "R1", "voltmeter", catalog);
   assert.equal(result?.id, "V1");
-  assert.deepEqual(result?.spec.nodes.at(-1)?.props, { across: ["R1"] });
+  assert.deepEqual(result?.spec.nodes.at(-1)?.props, {
+    mode: "dc",
+    reading_v: 0,
+    across: ["R1"],
+  });
   assert.deepEqual(result?.spec.edges?.slice(-2), [
     { from: "B1.positive", to: "V1.positive" },
     { from: "V1.negative", to: "B1.negative" },
@@ -289,6 +294,7 @@ test("insertGround taps the chosen pin and removal drops only the ground", () =>
   };
   const grounded = insertGround(loop, "B1", catalog, "negative");
   assert.equal(grounded?.id, "G1");
+  assert.deepEqual(grounded?.spec.nodes.find((node) => node.id === "G1")?.props, { symbol: "earth" });
   assert.deepEqual(grounded?.spec.edges?.at(-1), { from: "B1.negative", to: "G1.gnd" });
 
   const removed = removePart(grounded!.spec, "G1", catalog);

@@ -110,6 +110,25 @@ function structuralWireMatches(
     });
 }
 
+
+const INSERTION_PROPS: Record<string, Record<string, unknown>> = {
+  battery: { voltage_v: 9 },
+  resistor: { resistance_ohm: 1000, power_w: 0.25 },
+  capacitor: { capacitance_f: 0.00001, rated_voltage_v: 16 },
+  inductor: { inductance_h: 0.01, resistance_ohm: 0 },
+  switch: { state: "closed" },
+  lamp: { voltage_v: 6, power_w: 3, resistance_ohm: 12 },
+  led: { color: "red", forward_voltage_v: 2, current_a: 0.02 },
+  diode: { forward_voltage_v: 0.7, rated_current_a: 1 },
+  ammeter: { mode: "dc", reading_a: 0 },
+  voltmeter: { mode: "dc", reading_v: 0 },
+  ground: { symbol: "earth" },
+};
+
+function insertionProps(kind: string): Record<string, unknown> {
+  return { ...(INSERTION_PROPS[kind] ?? {}) };
+}
+
 export function insertSeriesPart(
   source: DiagramSpec,
   selectedId: string,
@@ -157,7 +176,11 @@ export function insertSeriesPart(
   const selectedEndpoint = `${selectedId}.${selectedPort}`;
   const otherEndpoint = edge.from === selectedEndpoint ? edge.to : edge.from;
   const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
-  spec.nodes.splice(nodeIndex + 1, 0, { id, type: newKind });
+  spec.nodes.splice(nodeIndex + 1, 0, {
+    id,
+    type: newKind,
+    props: insertionProps(newKind),
+  });
   const selectedIsUpstream =
     (selectedPort === selectedPart.ports[0]) === (selected.type === "battery");
   const upstream = selectedIsUpstream ? selectedEndpoint : otherEndpoint;
@@ -198,8 +221,12 @@ export function insertParallelPart(
   const spec = copySpec(source);
   const id = nextNodeId(spec, newKind);
   const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
-  const addedNode: DiagramSpec["nodes"][number] = { id, type: newKind };
-  if (newKind === "voltmeter") addedNode.props = { across: [selectedId] };
+  const addedNode: DiagramSpec["nodes"][number] = {
+    id,
+    type: newKind,
+    props: insertionProps(newKind),
+  };
+  if (newKind === "voltmeter") addedNode.props = { ...addedNode.props, across: [selectedId] };
   spec.nodes.splice(nodeIndex + 1, 0, addedNode);
   const editEdges = spec.edges ?? [];
   editEdges.push(
@@ -229,7 +256,7 @@ export function insertGround(
   const spec = copySpec(source);
   const id = nextNodeId(spec, "ground");
   const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
-  spec.nodes.splice(nodeIndex + 1, 0, { id, type: "ground" });
+  spec.nodes.splice(nodeIndex + 1, 0, { id, type: "ground", props: insertionProps("ground") });
   const editEdges = spec.edges ?? [];
   editEdges.push({ from: `${selectedId}.${port}`, to: `${id}.${groundPort}` });
   spec.edges = editEdges;
