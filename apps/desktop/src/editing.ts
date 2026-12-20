@@ -32,6 +32,7 @@ export function insertSeriesPart(
   selectedId: string,
   newKind: string,
   catalog: CatalogPart[],
+  preferredPort?: string,
 ): { spec: DiagramSpec; id: string } | undefined {
   const selected = source.nodes.find((node) => node.id === selectedId);
   const selectedPart = catalog.find((part) => part.kind === selected?.type);
@@ -41,12 +42,22 @@ export function insertSeriesPart(
   }
 
   const edges = source.edges ?? [];
-  const edgeIndex = edges.findIndex((edge) =>
-    selectedPart.ports.some(
-      (port) =>
-        edge.from === `${selectedId}.${port}` || edge.to === `${selectedId}.${port}`,
-    ),
-  );
+  let edgeIndex = -1;
+  if (preferredPort) {
+    const endpoint = `${selectedId}.${preferredPort}`;
+    const matches = edges
+      .map((edge, index) => ({ edge, index }))
+      .filter(({ edge }) => edge.from === endpoint || edge.to === endpoint);
+    if (matches.length !== 1) return undefined;
+    edgeIndex = matches[0]!.index;
+  } else {
+    edgeIndex = edges.findIndex((edge) =>
+      selectedPart.ports.some(
+        (port) =>
+          edge.from === `${selectedId}.${port}` || edge.to === `${selectedId}.${port}`,
+      ),
+    );
+  }
   if (edgeIndex < 0) return undefined;
 
   const spec = copySpec(source);

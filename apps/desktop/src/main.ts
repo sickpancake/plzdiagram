@@ -58,6 +58,9 @@ root.innerHTML = `
           <option value="series">series</option>
           <option value="parallel">parallel</option>
         </select>
+        <select id="insert-pin" aria-label="Series insertion pin" disabled>
+          <option>pin</option>
+        </select>
         <button id="add-part-button" type="button" disabled>Insert part</button>
         <button id="render-button" class="primary" type="button">Render</button>
       </div>
@@ -148,6 +151,7 @@ const editor = element<HTMLTextAreaElement>("#editor");
 const exampleSelect = element<HTMLSelectElement>("#example-select");
 const partSelect = element<HTMLSelectElement>("#part-select");
 const insertMode = element<HTMLSelectElement>("#insert-mode");
+const insertPin = element<HTMLSelectElement>("#insert-pin");
 const addPartButton = element<HTMLButtonElement>("#add-part-button");
 const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
@@ -259,11 +263,18 @@ function commitDocument(source: string) {
   updateHistoryButtons();
 }
 
+function dropMissingSelection() {
+  if (selectedNode && (!latestSpec || !findNode(latestSpec, selectedNode))) {
+    selectedNode = undefined;
+  }
+}
+
 function undoDocument() {
   flushTypingHistory();
   const previous = history.undo(editor.value);
   if (previous === undefined) return;
   writeDocument(previous);
+  dropMissingSelection();
   updateHistoryButtons();
 }
 
@@ -272,6 +283,7 @@ function redoDocument() {
   const next = history.redo(editor.value);
   if (next === undefined) return;
   writeDocument(next);
+  dropMissingSelection();
   updateHistoryButtons();
 }
 
@@ -455,7 +467,23 @@ function insertableParts(): CatalogPart[] {
 }
 
 function updateInsertState() {
-  addPartButton.disabled = !selectedNode || insertableParts().length === 0;
+  const node = selectedNode && latestSpec ? findNode(latestSpec, selectedNode) : undefined;
+  const part = catalog.find((item) => item.kind === node?.type);
+  const ports = insertMode.value === "series" && part?.ports.length === 2 ? part.ports : [];
+  const signature = ports.join("\0");
+  if (insertPin.dataset.ports !== signature) {
+    insertPin.dataset.ports = signature;
+    insertPin.replaceChildren(
+      ...(ports.length ? ports : ["pin"]).map((port) => {
+        const option = document.createElement("option");
+        option.value = port;
+        option.textContent = port;
+        return option;
+      }),
+    );
+  }
+  insertPin.disabled = ports.length === 0;
+  addPartButton.disabled = part?.ports.length !== 2 || insertableParts().length === 0;
 }
 
 function propertyControl(
@@ -650,8 +678,10 @@ function replaceDocument(spec: DiagramSpec) {
 
 function insertPart() {
   if (!latestSpec || !selectedNode) return;
-  const insert = insertMode.value === "parallel" ? insertParallelPart : insertSeriesPart;
-  const result = insert(latestSpec, selectedNode, partSelect.value, catalog);
+  const result =
+    insertMode.value === "parallel"
+      ? insertParallelPart(latestSpec, selectedNode, partSelect.value, catalog)
+      : insertSeriesPart(latestSpec, selectedNode, partSelect.value, catalog, insertPin.value);
   if (!result) {
     setStatus(`Cannot insert ${insertMode.value} here`, "error");
     return;
@@ -835,6 +865,7 @@ openFile.addEventListener("change", () => {
 undoButton.addEventListener("click", undoDocument);
 redoButton.addEventListener("click", redoDocument);
 exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
+insertMode.addEventListener("change", updateInsertState);
 addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;

@@ -64,6 +64,47 @@ test("insertSeriesPart keeps diode polarity on a load's input side", () => {
   ]);
 });
 
+test("insertSeriesPart can target the selected pin", () => {
+  const loop: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const result = insertSeriesPart(loop, "R1", "led", catalog, "b");
+  assert.deepEqual(result?.spec.edges, [
+    { from: "B1.positive", to: "R1.a" },
+    { from: "R1.b", to: "D1.anode" },
+    { from: "D1.cathode", to: "B1.negative" },
+  ]);
+});
+
+test("insertSeriesPart rejects a selected pin shared by several wires", () => {
+  const parallel: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+      { id: "D1", type: "led" },
+      { id: "D2", type: "led" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "D1.anode" },
+      { from: "R1.b", to: "D2.anode" },
+      { from: "D1.cathode", to: "B1.negative" },
+      { from: "D2.cathode", to: "B1.negative" },
+    ],
+  };
+  assert.equal(insertSeriesPart(parallel, "R1", "led", catalog, "b"), undefined);
+  assert.notEqual(insertSeriesPart(parallel, "R1", "led", catalog, "a"), undefined);
+});
+
 test("insertParallelPart adds a matching branch across a two-pin part", () => {
   const loop: DiagramSpec = {
     domain: "electrical",
