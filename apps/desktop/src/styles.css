@@ -888,6 +888,35 @@ p {
   list-style: none;
 }
 
+
+.shortcut-help {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.shortcut-help summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.shortcut-help dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 8px 0 0;
+  gap: 5px 10px;
+}
+
+.shortcut-help dt {
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+
+.shortcut-help dd {
+  margin: 0;
+}
+
 .port-list li {
   display: flex;
   justify-content: space-between;

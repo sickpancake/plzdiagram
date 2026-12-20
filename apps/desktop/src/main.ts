@@ -78,8 +78,8 @@ root.innerHTML = `
       <div class="top-actions">
         <select id="part-select" aria-label="Component to insert"></select>
         <select id="insert-mode" aria-label="Insertion mode">
-          <option value="series">series</option>
-          <option value="parallel">parallel</option>
+          <option value="series">in series</option>
+          <option value="parallel">in parallel</option>
         </select>
         <select id="insert-pin" aria-label="Series insertion pin" disabled>
           <option>pin</option>
@@ -706,7 +706,7 @@ function updateInsertState() {
       ...(ports.length ? ports : ["pin"]).map((port) => {
         const option = document.createElement("option");
         option.value = port;
-        option.textContent = port;
+        option.textContent = port === "pin" ? port : `at ${port}`;
         return option;
       }),
     );
@@ -733,8 +733,11 @@ function propertyControl(
       .join("");
     return `<select ${data}>${options}</select>`;
   }
-  const mode = argument === "across" ? "text" : "decimal";
-  return `<input ${data} inputmode="${mode}" value="${escapeHtml(current)}" />`;
+  if (argument !== "across") {
+    const step = argument === "count" ? "1" : "any";
+    return `<input ${data} type="number" step="${step}" value="${escapeHtml(current)}" />`;
+  }
+  return `<input ${data} inputmode="text" value="${escapeHtml(current)}" />`;
 }
 
 function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): string {
@@ -902,26 +905,57 @@ function componentPicker(): string {
   return `<div class="component-list" aria-label="Components">${buttons}</div>`;
 }
 
+
+function shortcutSection(): string {
+  return `
+    <details class="shortcut-help">
+      <summary>Keyboard shortcuts</summary>
+      <dl>
+        <dt>←/→</dt><dd>Select parts</dd>
+        <dt>R / D</dt><dd>Rotate / duplicate</dd>
+        <dt>Delete</dt><dd>Delete part</dd>
+        <dt>+ / − / 0</dt><dd>Zoom / fit</dd>
+        <dt>Ctrl/⌘+B</dt><dd>JSON editor</dd>
+        <dt>Ctrl/⌘+O/S</dt><dd>Open / save</dd>
+      </dl>
+    </details>`;
+}
+
+function setInspectorContent(key: string, html: string) {
+  const scrollTop = inspector.scrollTop;
+  const sameContent = inspector.dataset.contentKey === key;
+  inspector.innerHTML = html;
+  inspector.dataset.contentKey = key;
+  inspector.scrollTop = sameContent ? scrollTop : 0;
+}
+
 function renderInspector() {
   updateInsertState();
   if (!selectedNode) {
-    inspector.innerHTML = `
+    setInspectorContent(
+      "empty",
+      `
       <div class="inspector-empty">
         <strong>Select a component</strong>
         <span>Click a symbol in the preview or choose one below.</span>
       </div>
       ${circuitOperatingSection()}
       ${componentPicker()}
-      ${documentSection()}`;
+      ${documentSection()}
+      ${shortcutSection()}`,
+    );
     return;
   }
   const node = findNode(latestSpec, selectedNode);
   if (!node) {
-    inspector.innerHTML = `
+    setInspectorContent(
+      "missing",
+      `
       <div class="inspector-empty">
         <strong>Component missing</strong>
         <span>The selected component is no longer in the spec.</span>
-      </div>`;
+      </div>`,
+    );
     return;
   }
 
@@ -961,7 +995,9 @@ function renderInspector() {
       </label>`
     : `<span class="component-type">${escapeHtml(node.type)}</span>`;
 
-  inspector.innerHTML = `
+  setInspectorContent(
+    `part:${selectedNode}`,
+    `
     <section class="component-summary">
       ${typeControl}
       <label class="id-field">
@@ -997,7 +1033,8 @@ function renderInspector() {
     </section>
     ${operatingSection(node)}
     ${geometry}
-  `;
+  `,
+  );
 }
 
 function scheduleRefresh(delay = 350) {
