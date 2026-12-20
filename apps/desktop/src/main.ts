@@ -30,6 +30,7 @@ import {
   measurementText,
   ohmLawText,
   parsePropertyInput,
+  powerRatingText,
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
@@ -830,17 +831,25 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
       `<dt>${supplied ? "Current supplied" : "Current"}</dt><dd>${measurementText(current, "A")}</dd>`,
     );
   }
+  let powerW: number | undefined;
   if (values.voltageV !== undefined && values.currentA !== undefined) {
+    powerW = Math.abs(values.voltageV * values.currentA);
     const label = node.type === "battery" && values.currentA < 0 ? "Power supplied" : "Power";
-    rows.push(
-      `<dt>${label}</dt><dd>${measurementText(Math.abs(values.voltageV * values.currentA), "W")}</dd>`,
-    );
+    rows.push(`<dt>${label}</dt><dd>${measurementText(powerW, "W")}</dd>`);
   }
   const internalResistance = Number(props.internal_resistance_ohm ?? 0);
   const sourceVoltage = Number(props.voltage_v);
   const loadedBattery = node.type === "battery" && internalResistance > 0 && Number.isFinite(sourceVoltage);
   if (loadedBattery) {
     rows.unshift(`<dt>Ideal source</dt><dd>${measurementText(sourceVoltage, "V")}</dd>`);
+  }
+  if (node.type === "resistor") {
+    const ratingW = Number(props.power_w);
+    const ratingUse = powerRatingText(powerW, Number.isFinite(ratingW) ? ratingW : undefined);
+    if (ratingUse) {
+      const stress = powerW !== undefined && powerW > ratingW ? ' class="warning-text"' : "";
+      rows.push(`<dt>Rating use</dt><dd${stress}>${ratingUse}</dd>`);
+    }
   }
   if (rows.length === 0) return "";
   const steadyState = steadyStateExplanation(node.type);

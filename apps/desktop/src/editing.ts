@@ -52,6 +52,14 @@ export function propertyDisplayName(name: string): string {
 
 
 
+
+export function powerRatingText(powerW: number | undefined, ratingW: number | undefined): string | undefined {
+  if (powerW === undefined || ratingW === undefined || powerW < 0 || ratingW <= 0) return undefined;
+  const percent = (powerW / ratingW) * 100;
+  const rounded = percent < 10 ? percent.toFixed(1) : String(Math.round(percent));
+  return `${rounded.replace(/\.0$/, "")}% of ${measurementText(ratingW, "W")}`;
+}
+
 export function ohmLawText(
   voltageV: number | undefined,
   resistanceOhm: number | undefined,

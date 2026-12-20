@@ -908,6 +908,12 @@ polyline.wire-selected:not(.wire-hit) {
 }
 
 
+
+.warning-text {
+  color: var(--error);
+  font-weight: 650;
+}
+
 .circuit-formula {
   margin-top: 7px;
   color: var(--accent);

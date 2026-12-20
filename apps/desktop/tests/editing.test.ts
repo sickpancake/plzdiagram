@@ -11,6 +11,7 @@ import {
   nextNodeId,
   ohmLawText,
   parsePropertyInput,
+  powerRatingText,
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
@@ -499,6 +500,14 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
   assert.deepEqual(replaced?.edges, [{ from: "R1.a", to: "R1.b" }]);
 });
 
+
+
+test("powerRatingText summarizes resistor rating use", () => {
+  assert.equal(powerRatingText(0.081, 0.25), "32% of 250 mW");
+  assert.equal(powerRatingText(0.018, 0.25), "7.2% of 250 mW");
+  assert.equal(powerRatingText(0.3, 0.25), "120% of 250 mW");
+  assert.equal(powerRatingText(0.1, 0), undefined);
+});
 
 test("ohmLawText summarizes the circuit calculation", () => {
   assert.equal(ohmLawText(9, 2000, 0.0045), "9 V / 2 kΩ = 4.5 mA");
