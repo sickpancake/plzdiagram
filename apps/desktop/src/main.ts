@@ -2,6 +2,7 @@ import "./styles.css";
 import {
   commandError,
   exportLayout,
+  exportPdf,
   exportPng,
   exportSpec,
   exportSvg,
@@ -98,9 +99,6 @@ root.innerHTML = `
             <span id="zoom-label" class="zoom-label">100%</span>
             <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
             <button id="fit-button" type="button">Fit</button>
-            <button id="export-svg" type="button" title="Export the rendered SVG to Downloads">SVG</button>
-            <button id="export-png" type="button" title="Export a PNG image to Downloads">PNG</button>
-            <button id="export-layout" type="button" title="Export the resolved layout JSON to Downloads">JSON</button>
           </div>
         </div>
         <div id="viewport" class="viewport" aria-label="Interactive circuit canvas">
@@ -110,6 +108,13 @@ root.innerHTML = `
             <span>Fix the issues or render a valid circuit.</span>
           </div>
           <div id="toast" class="toast" role="status" hidden></div>
+        </div>
+        <div class="export-bar" aria-label="Export drawing">
+          <span>Export</span>
+          <button id="export-svg" type="button" title="Export the rendered SVG to Downloads">SVG</button>
+          <button id="export-png" type="button" title="Export a PNG image to Downloads">PNG</button>
+          <button id="export-pdf" type="button" title="Export a vector PDF to Downloads">PDF</button>
+          <button id="export-layout" type="button" title="Export the resolved layout JSON to Downloads">JSON</button>
         </div>
       </section>
 
@@ -161,6 +166,7 @@ const zoomLabel = element<HTMLElement>("#zoom-label");
 const fitButton = element<HTMLButtonElement>("#fit-button");
 const exportSvgButton = element<HTMLButtonElement>("#export-svg");
 const exportPngButton = element<HTMLButtonElement>("#export-png");
+const exportPdfButton = element<HTMLButtonElement>("#export-pdf");
 const exportLayoutButton = element<HTMLButtonElement>("#export-layout");
 const toast = element<HTMLElement>("#toast");
 const viewport = element<HTMLElement>("#viewport");
@@ -695,9 +701,9 @@ function showToast(message: string) {
   }, 4500);
 }
 
-async function exportDocument(kind: "svg" | "png" | "layout" | "spec") {
-  const labels = { svg: "SVG", png: "PNG", layout: "Layout JSON", spec: "Spec" } as const;
-  const exporters = { svg: exportSvg, png: exportPng, layout: exportLayout, spec: exportSpec } as const;
+async function exportDocument(kind: "svg" | "png" | "pdf" | "layout" | "spec") {
+  const labels = { svg: "SVG", png: "PNG", pdf: "PDF", layout: "Layout JSON", spec: "Spec" } as const;
+  const exporters = { svg: exportSvg, png: exportPng, pdf: exportPdf, layout: exportLayout, spec: exportSpec } as const;
   try {
     setStatus("Exporting", "working");
     const path = await exporters[kind](editor.value);
@@ -826,6 +832,7 @@ renderButton.addEventListener("click", () => scheduleRefresh(0));
 fitButton.addEventListener("click", fitDiagram);
 exportSvgButton.addEventListener("click", () => void exportDocument("svg"));
 exportPngButton.addEventListener("click", () => void exportDocument("png"));
+exportPdfButton.addEventListener("click", () => void exportDocument("pdf"));
 exportLayoutButton.addEventListener("click", () => void exportDocument("layout"));
 zoomOut.addEventListener("click", () => zoomButton(1 / 1.25));
 zoomIn.addEventListener("click", () => zoomButton(1.25));

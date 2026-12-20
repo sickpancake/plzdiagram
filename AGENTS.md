@@ -45,12 +45,12 @@ Built:
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that renders electrical circuits through the Rust core, with
-  examples, JSON editing, diagnostics, pan/zoom, autosave, SVG/PNG/layout export,
+  examples, JSON editing, diagnostics, pan/zoom, autosave, SVG/PNG/PDF/layout export,
   spec open/save, insertion/deletion/rotation of two-pin parts, undo/redo and a component inspector
   that edits labels and catalog-backed properties.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
-rules, freeform visual editing in the viewer, desktop PDF export, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
+rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader and MCP placeholder were

@@ -110,6 +110,15 @@ fn export_spec(app: tauri::AppHandle, source: &str) -> Result<String, CommandErr
 }
 
 #[tauri::command]
+fn export_pdf(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
+    let layout = resolve_layout(source)?;
+    let bytes = plzdiagram_export::ExportOptions::default()
+        .export(&layout, ExportFormat::Pdf)
+        .map_err(|error| command_error("export_failed", error.to_string()))?;
+    write_download(&app, "pdf", &bytes)
+}
+
+#[tauri::command]
 fn export_png(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
     let layout = resolve_layout(source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
@@ -219,6 +228,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             export_layout,
+            export_pdf,
             export_png,
             export_spec,
             export_svg,
@@ -253,6 +263,17 @@ mod tests {
                 .export(&layout, ExportFormat::Png)
                 .unwrap();
             assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+        }
+    }
+
+    #[test]
+    fn bundled_examples_export_pdf() {
+        for example in list_examples() {
+            let layout = resolve_layout(example.source).unwrap();
+            let bytes = plzdiagram_export::ExportOptions::default()
+                .export(&layout, ExportFormat::Pdf)
+                .unwrap();
+            assert_eq!(&bytes[..4], b"%PDF");
         }
     }
 

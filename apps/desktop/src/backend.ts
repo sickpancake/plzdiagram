@@ -34,6 +34,8 @@ export interface CatalogPart {
 
 export const exportLayout = (source: string) =>
   invoke<string>("export_layout", { source });
+export const exportPdf = (source: string) =>
+  invoke<string>("export_pdf", { source });
 export const exportPng = (source: string) =>
   invoke<string>("export_png", { source });
 export const exportSpec = (source: string) =>

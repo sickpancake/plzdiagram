@@ -295,7 +295,7 @@ p {
 
 .preview-panel {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -345,6 +345,30 @@ p {
 .status-pill.error {
   background: var(--error-soft);
   color: var(--error);
+}
+
+.export-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  border-top: 1px solid var(--border);
+  padding: 8px 10px;
+}
+
+.export-bar span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.export-bar button {
+  height: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+  padding: 0 9px;
+  font-size: 11px;
 }
 
 .viewport {
