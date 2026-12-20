@@ -2,6 +2,7 @@ import "./styles.css";
 import {
   commandError,
   exportLayout,
+  exportPng,
   exportSvg,
   listCatalog,
   listExamples,
@@ -88,7 +89,8 @@ root.innerHTML = `
             <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
             <button id="fit-button" type="button">Fit</button>
             <button id="export-svg" type="button" title="Export the rendered SVG to Downloads">SVG</button>
-            <button id="export-layout" type="button" title="Export the resolved layout JSON to Downloads">Layout</button>
+            <button id="export-png" type="button" title="Export a PNG image to Downloads">PNG</button>
+            <button id="export-layout" type="button" title="Export the resolved layout JSON to Downloads">JSON</button>
           </div>
         </div>
         <div id="viewport" class="viewport" aria-label="Interactive circuit canvas">
@@ -143,6 +145,7 @@ const zoomIn = element<HTMLButtonElement>("#zoom-in");
 const zoomLabel = element<HTMLElement>("#zoom-label");
 const fitButton = element<HTMLButtonElement>("#fit-button");
 const exportSvgButton = element<HTMLButtonElement>("#export-svg");
+const exportPngButton = element<HTMLButtonElement>("#export-png");
 const exportLayoutButton = element<HTMLButtonElement>("#export-layout");
 const toast = element<HTMLElement>("#toast");
 const viewport = element<HTMLElement>("#viewport");
@@ -619,13 +622,14 @@ function showToast(message: string) {
   }, 4500);
 }
 
-async function exportDocument(kind: "svg" | "layout") {
-  const label = kind === "svg" ? "SVG" : "Layout JSON";
+async function exportDocument(kind: "svg" | "png" | "layout") {
+  const labels = { svg: "SVG", png: "PNG", layout: "Layout JSON" } as const;
+  const exporters = { svg: exportSvg, png: exportPng, layout: exportLayout } as const;
   try {
     setStatus("Exporting", "working");
-    const path = await (kind === "svg" ? exportSvg(editor.value) : exportLayout(editor.value));
+    const path = await exporters[kind](editor.value);
     const filename = path.split(/[\/]/).pop() ?? path;
-    showToast(`${label} saved to Downloads as ${filename}`);
+    showToast(`${labels[kind]} saved to Downloads as ${filename}`);
     setStatus("Exported", "ok");
   } catch (error) {
     const command = commandError(error);
@@ -726,6 +730,7 @@ copyButton.addEventListener("click", () => void copyJson());
 renderButton.addEventListener("click", () => scheduleRefresh(0));
 fitButton.addEventListener("click", fitDiagram);
 exportSvgButton.addEventListener("click", () => void exportDocument("svg"));
+exportPngButton.addEventListener("click", () => void exportDocument("png"));
 exportLayoutButton.addEventListener("click", () => void exportDocument("layout"));
 zoomOut.addEventListener("click", () => zoomButton(1 / 1.25));
 zoomIn.addEventListener("click", () => zoomButton(1.25));

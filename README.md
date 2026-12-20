@@ -38,9 +38,9 @@ The Rust core can lay out electrical series-parallel circuits, including ladder 
 diagrams and renders SVG through the same Rust code. The desktop app renders
 electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
 component inspector. It autosaves the open document, inserts or deletes two-pin parts
-in series or parallel, edits labels and catalog properties, and exports SVG or resolved
-layout JSON to Downloads. Other layouts, additional domain rules, freeform
-visual editing and PNG/PDF export from the desktop are planned. The geometry files in [tests/contracts](tests/contracts)
+in series or parallel, edits labels and catalog properties, and exports SVG, PNG or
+resolved layout JSON to Downloads. Other layouts, additional domain rules, freeform
+visual editing and PDF export from the desktop are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture

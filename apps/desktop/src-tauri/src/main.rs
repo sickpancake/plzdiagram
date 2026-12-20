@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use plzdiagram_core::{DiagramSpec, Issue, ResolvedLayout};
+use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Issue, ResolvedLayout};
 use serde::Serialize;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
@@ -105,6 +105,15 @@ fn export_svg(app: tauri::AppHandle, source: &str) -> Result<String, CommandErro
 }
 
 #[tauri::command]
+fn export_png(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
+    let layout = resolve_layout(source)?;
+    let bytes = plzdiagram_export::ExportOptions::default()
+        .export(&layout, ExportFormat::Png)
+        .map_err(|error| command_error("export_failed", error.to_string()))?;
+    write_download(&app, "png", &bytes)
+}
+
+#[tauri::command]
 fn export_layout(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
     let layout = resolve_layout(source)?;
     let bytes = serde_json::to_vec_pretty(&layout).map_err(|error| {
@@ -205,6 +214,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             export_layout,
+            export_png,
             export_svg,
             list_catalog,
             list_examples,
@@ -226,6 +236,17 @@ mod tests {
             assert!(validate_spec(example.source).unwrap().is_empty());
             assert!(render_svg(example.source).unwrap().starts_with("<svg"));
             assert!(resolve_layout(example.source).is_ok());
+        }
+    }
+
+    #[test]
+    fn bundled_examples_export_png() {
+        for example in list_examples() {
+            let layout = resolve_layout(example.source).unwrap();
+            let bytes = plzdiagram_export::ExportOptions::default()
+                .export(&layout, ExportFormat::Png)
+                .unwrap();
+            assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
         }
     }
 
