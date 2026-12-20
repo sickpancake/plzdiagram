@@ -50,6 +50,36 @@ fn ammeter_reading_must_match_the_nominal_series_current() {
 }
 
 #[test]
+fn one_zero_ohm_parallel_branch_carries_the_incoming_current() {
+    let mut spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9}},
+        {"id":"R1","type":"resistor","props":{"resistance_ohm":300}},
+        {"id":"A1","type":"ammeter","props":{"reading_a":0.03}},
+        {"id":"S1","type":"switch","props":{"state":"closed"}},
+        {"id":"R2","type":"resistor","props":{"resistance_ohm":300}}
+        ],"edges":[
+        {"from":"B1.positive","to":"R1.a"},
+        {"from":"R1.b","to":"A1.positive"},
+        {"from":"A1.negative","to":"S1.a"},
+        {"from":"S1.b","to":"B1.negative"},
+        {"from":"R1.b","to":"R2.a"},
+        {"from":"R2.b","to":"B1.negative"}
+        ]}"#,
+    );
+    assert!(validate(&spec).is_empty(), "{:?}", validate(&spec));
+
+    spec.nodes[2].props.insert("reading_a".into(), 1.into());
+    assert_eq!(
+        issue(&spec),
+        (
+            "incorrect_reading".into(),
+            "/nodes/2/props/reading_a".into()
+        )
+    );
+}
+
+#[test]
 fn battery_internal_resistance_lowers_the_terminal_voltage() {
     let spec = spec(
         r#"{"domain":"electrical","nodes":[
@@ -86,8 +116,8 @@ fn voltmeter_input_resistance_loads_the_measured_divider() {
 }
 
 #[test]
-fn open_series_branches_do_not_get_invented_voltages() {
-    let spec = spec(
+fn open_series_branches_use_zero_current_without_inventing_voltages() {
+    let mut spec = spec(
         r#"{"domain":"electrical","nodes":[
         {"id":"B1","type":"battery","props":{"voltage_v":9}},
         {"id":"R1","type":"resistor","props":{"resistance_ohm":470}},
@@ -105,6 +135,14 @@ fn open_series_branches_do_not_get_invented_voltages() {
         ]}"#,
     );
     assert!(validate(&spec).is_empty());
+    spec.nodes[4].props.insert("reading_v".into(), 1.into());
+    assert_eq!(
+        issue(&spec),
+        (
+            "incorrect_reading".into(),
+            "/nodes/4/props/reading_v".into()
+        )
+    );
 }
 
 #[test]
@@ -200,6 +238,111 @@ fn capacitor_voltage_rating_is_checked_across_a_parallel_branch() {
 }
 
 #[test]
+fn ideal_voltmeter_directly_across_a_battery_is_still_solved() {
+    let mut spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9}},
+        {"id":"V1","type":"voltmeter","props":{"across":["B1"],"reading_v":3}}
+        ],"edges":[
+        {"from":"B1.positive","to":"V1.positive"},
+        {"from":"V1.negative","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&spec),
+        (
+            "incorrect_reading".into(),
+            "/nodes/1/props/reading_v".into()
+        )
+    );
+    spec.nodes[1].props.insert("reading_v".into(), 9.into());
+    assert!(validate(&spec).is_empty(), "{:?}", validate(&spec));
+}
+
+#[test]
+fn open_circuit_capacitor_voltage_is_checked() {
+    let direct = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":12}},
+        {"id":"C1","type":"capacitor","props":{"capacitance_f":0.00001,"rated_voltage_v":6}}
+        ],"edges":[
+        {"from":"B1.positive","to":"C1.a"},
+        {"from":"C1.b","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&direct),
+        (
+            "exceeds_component_rating".into(),
+            "/nodes/1/props/rated_voltage_v".into()
+        )
+    );
+
+    let series_rc = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":12}},
+        {"id":"R1","type":"resistor","props":{"resistance_ohm":100}},
+        {"id":"C1","type":"capacitor","props":{"capacitance_f":0.00001,"rated_voltage_v":6}}
+        ],"edges":[
+        {"from":"B1.positive","to":"R1.a"},
+        {"from":"R1.b","to":"C1.a"},
+        {"from":"C1.b","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&series_rc),
+        (
+            "exceeds_component_rating".into(),
+            "/nodes/2/props/rated_voltage_v".into()
+        )
+    );
+}
+
+#[test]
+fn open_branch_beside_a_live_path_is_still_analyzed() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":12}},
+        {"id":"R1","type":"resistor","props":{"resistance_ohm":100}},
+        {"id":"R2","type":"resistor","props":{"resistance_ohm":100}},
+        {"id":"C1","type":"capacitor","props":{"capacitance_f":0.00001,"rated_voltage_v":6}}
+        ],"edges":[
+        {"from":"B1.positive","to":"R1.a"},
+        {"from":"R1.b","to":"B1.negative"},
+        {"from":"B1.positive","to":"R2.a"},
+        {"from":"R2.b","to":"C1.a"},
+        {"from":"C1.b","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&spec),
+        (
+            "exceeds_component_rating".into(),
+            "/nodes/3/props/rated_voltage_v".into()
+        )
+    );
+}
+
+#[test]
+fn floating_nodes_between_series_opens_do_not_get_invented_voltages() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":12}},
+        {"id":"C1","type":"capacitor","props":{"capacitance_f":0.00001}},
+        {"id":"C2","type":"capacitor","props":{"capacitance_f":0.00001}},
+        {"id":"V1","type":"voltmeter","props":{"across":["C1"],"reading_v":1}}
+        ],"edges":[
+        {"from":"B1.positive","to":"C1.a"},
+        {"from":"C1.b","to":"C2.a"},
+        {"from":"C2.b","to":"B1.negative"},
+        {"from":"V1.positive","to":"C1.a"},
+        {"from":"V1.negative","to":"C1.b"}
+        ]}"#,
+    );
+    assert!(validate(&spec).is_empty(), "{:?}", validate(&spec));
+}
+
+#[test]
 fn closed_switch_can_short_the_battery_in_dc_steady_state() {
     let mut spec = spec(
         r#"{"domain":"electrical","nodes":[
@@ -269,6 +412,63 @@ fn separate_diode_protection_problems_are_all_reported() {
     assert_eq!(issues[0].code, "unbalanced_parallel_diodes");
     assert_eq!(issues[1].code, "missing_current_limit");
     assert_eq!(issues[1].path, "/nodes/1");
+}
+
+#[test]
+fn resistive_networks_and_source_resistance_can_limit_an_led() {
+    let parallel_resistors = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9}},
+        {"id":"R1","type":"resistor","props":{"resistance_ohm":440}},
+        {"id":"R2","type":"resistor","props":{"resistance_ohm":440}},
+        {"id":"D1","type":"led"}
+        ],"edges":[
+        {"from":"B1.positive","to":"R1.a"},
+        {"from":"B1.positive","to":"R2.a"},
+        {"from":"R1.b","to":"D1.anode"},
+        {"from":"R2.b","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B1.negative"}
+        ]}"#,
+    );
+    assert!(
+        validate(&parallel_resistors).is_empty(),
+        "{:?}",
+        validate(&parallel_resistors)
+    );
+
+    let bypassed_resistor = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9}},
+        {"id":"R1","type":"resistor","props":{"resistance_ohm":440}},
+        {"id":"S1","type":"switch","props":{"state":"closed"}},
+        {"id":"D1","type":"led"}
+        ],"edges":[
+        {"from":"B1.positive","to":"R1.a"},
+        {"from":"B1.positive","to":"S1.a"},
+        {"from":"R1.b","to":"D1.anode"},
+        {"from":"S1.b","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&bypassed_resistor),
+        ("missing_current_limit".into(), "/nodes/3".into())
+    );
+
+    let source_resistance = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9,"internal_resistance_ohm":100}},
+        {"id":"D1","type":"led"}
+        ],"edges":[
+        {"from":"B1.positive","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B1.negative"}
+        ]}"#,
+    );
+    assert!(
+        validate(&source_resistance).is_empty(),
+        "{:?}",
+        validate(&source_resistance)
+    );
 }
 
 #[test]

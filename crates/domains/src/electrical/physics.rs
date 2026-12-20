@@ -139,8 +139,18 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         return OperatingPoint::Incomplete;
     };
     check_diode_protection(spec, &tree, issues);
-    let Load::Ohms(load_resistance) = load(&tree, spec) else {
-        return OperatingPoint::Incomplete;
+    let load_resistance = match load(&tree, spec) {
+        Load::Ohms(resistance) => resistance,
+        Load::Open => {
+            let mut analysis = Analysis::default();
+            analysis
+                .voltages
+                .insert(circuit.net((battery, 0)), source_voltage);
+            analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
+            assign_open(&tree, spec, &circuit, source_voltage, 0.0, &mut analysis);
+            return OperatingPoint::Complete { analysis, circuit };
+        }
+        Load::Unknown => return OperatingPoint::Incomplete,
     };
     if load_resistance.abs() <= EPSILON {
         return OperatingPoint::Short { battery };
@@ -168,6 +178,114 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         &mut analysis,
     );
     OperatingPoint::Complete { analysis, circuit }
+}
+
+fn zero_current_link(node: &Node) -> bool {
+    match node.kind.as_str() {
+        "resistor" | "lamp" | "inductor" | "ammeter" => true,
+        "voltmeter" => number(node, "input_resistance_ohm").is_some(),
+        "switch" => node.props.get("state").and_then(|v| v.as_str()) == Some("closed"),
+        _ => false,
+    }
+}
+
+fn root(parent: &[usize], mut pin: usize) -> usize {
+    while parent[pin] != pin {
+        pin = parent[pin];
+    }
+    pin
+}
+
+fn join(parent: &mut [usize], a: usize, b: usize) {
+    let a = root(parent, a);
+    let b = root(parent, b);
+    parent[a.max(b)] = a.min(b);
+}
+
+fn terminal_nets(tree: &Tree, circuit: &Circuit) -> [usize; 2] {
+    match tree {
+        Tree::Part(index, entry) => [
+            circuit.net((*index, *entry)),
+            circuit.net((*index, 1 - entry)),
+        ],
+        Tree::Series(items) => {
+            let first = items
+                .first()
+                .map_or(0, |item| terminal_nets(item, circuit)[0]);
+            let last = items
+                .last()
+                .map_or(0, |item| terminal_nets(item, circuit)[1]);
+            [first, last]
+        }
+        Tree::Parallel(items) => items
+            .first()
+            .map_or([0, 0], |item| terminal_nets(item, circuit)),
+    }
+}
+
+/// At zero current every resistive part has no drop, so whole regions become
+/// equipotential. Only regions reaching one of the block's terminals have a
+/// fixed voltage; regions between series opens stay floating.
+fn assign_open(
+    tree: &Tree,
+    spec: &DiagramSpec,
+    circuit: &Circuit,
+    high: f64,
+    low: f64,
+    analysis: &mut Analysis,
+) {
+    let mut pins = Vec::new();
+    tree.parts(&mut pins);
+    let mut parent: Vec<_> = (0..2 * spec.nodes.len()).collect();
+    for &(index, _) in &pins {
+        if zero_current_link(&spec.nodes[index]) {
+            join(
+                &mut parent,
+                circuit.net((index, 0)),
+                circuit.net((index, 1)),
+            );
+        }
+    }
+
+    let [first, last] = terminal_nets(tree, circuit);
+    let positive = root(&parent, first);
+    let negative = root(&parent, last);
+    if positive == negative {
+        return;
+    }
+    let voltage_at = |net| {
+        let root = root(&parent, net);
+        if root == positive {
+            Some(high)
+        } else if root == negative {
+            Some(low)
+        } else {
+            None
+        }
+    };
+    for &(index, entry) in &pins {
+        for pin in [entry, 1 - entry] {
+            let net = circuit.net((index, pin));
+            if let Some(voltage) = voltage_at(net) {
+                analysis.voltages.insert(net, voltage);
+            }
+        }
+    }
+    for (index, entry) in pins {
+        let up = circuit.net((index, entry));
+        let down = circuit.net((index, 1 - entry));
+        let (Some(high), Some(low)) = (voltage_at(up), voltage_at(down)) else {
+            continue;
+        };
+        analysis.parts.insert(
+            index,
+            PartState {
+                voltage: high - low,
+                current: Some(0.0),
+                entry,
+            },
+        );
+    }
 }
 
 fn assign(
@@ -212,13 +330,19 @@ fn assign(
         }
         Tree::Parallel(items) => {
             let voltage = high - low;
+            let zero_branches = items
+                .iter()
+                .filter(|item| matches!(load(item, spec), Load::Ohms(r) if r.abs() <= EPSILON))
+                .count();
             for item in items {
-                let branch_current = match load(item, spec) {
-                    // Only a single open part keeps a well-defined probe voltage.
-                    // Nodes inside an open series chain float, so do not invent them.
-                    Load::Open if matches!(item, Tree::Part(..)) => Some(0.0),
-                    Load::Open => continue,
+                let branch_load = load(item, spec);
+                if matches!(branch_load, Load::Open) {
+                    assign_open(item, spec, circuit, high, low, analysis);
+                    continue;
+                }
+                let branch_current = match branch_load {
                     Load::Ohms(resistance) if resistance > EPSILON => Some(voltage / resistance),
+                    Load::Ohms(_) if zero_branches == 1 => current,
                     _ => None,
                 };
                 assign(item, spec, circuit, high, low, branch_current, analysis);
@@ -520,26 +644,92 @@ fn forward_diodes(tree: &Tree, spec: &DiagramSpec, out: &mut Vec<usize>) {
     }
 }
 
-fn direct_limiter(tree: &Tree, spec: &DiagramSpec) -> bool {
-    let Tree::Part(index, _) = tree else {
-        return false;
-    };
-    let node = &spec.nodes[*index];
-    match node.kind.as_str() {
+#[derive(Clone, Copy)]
+struct Limit {
+    positive: bool,
+    open: bool,
+}
+
+impl Limit {
+    fn series(self, other: Self) -> Self {
+        Self {
+            positive: self.positive || other.positive,
+            open: self.open || other.open,
+        }
+    }
+
+    fn parallel(self, other: Self) -> Self {
+        if self.open && other.open {
+            return Self {
+                positive: false,
+                open: true,
+            };
+        }
+        if self.open {
+            return other;
+        }
+        if other.open {
+            return self;
+        }
+        Self {
+            positive: self.positive && other.positive,
+            open: false,
+        }
+    }
+}
+
+fn part_limit(node: &Node) -> Limit {
+    let positive = |value: Option<f64>| value.is_some_and(|r| r > EPSILON);
+    let (positive, open) = match node.kind.as_str() {
         // Even an unspecified resistor or lamp is a real resistive load. Ideal
         // inductors, closed switches and zero-resistance parts are not.
-        "resistor" | "lamp" => number(node, "resistance_ohm").is_none_or(|r| r > EPSILON),
-        "inductor" => number(node, "resistance_ohm").is_some_and(|r| r > EPSILON),
-        "ammeter" => number(node, "internal_resistance_ohm").is_some_and(|r| r > EPSILON),
-        _ => false,
+        "resistor" => (
+            number(node, "resistance_ohm").is_none_or(|r| r > EPSILON),
+            false,
+        ),
+        "lamp" => (lamp_resistance(node).is_none_or(|r| r > EPSILON), false),
+        "inductor" => (positive(number(node, "resistance_ohm")), false),
+        "ammeter" => (positive(number(node, "internal_resistance_ohm")), false),
+        "voltmeter" => {
+            number(node, "input_resistance_ohm").map_or((false, true), |r| (r > EPSILON, false))
+        }
+        "switch" => {
+            if node.props.get("state").and_then(|v| v.as_str()) == Some("closed") {
+                (false, false)
+            } else {
+                (false, true)
+            }
+        }
+        "capacitor" => (false, true),
+        _ => (false, false),
+    };
+    Limit { positive, open }
+}
+
+fn limiter(tree: &Tree, spec: &DiagramSpec) -> Limit {
+    match tree {
+        Tree::Part(index, _) => part_limit(&spec.nodes[*index]),
+        Tree::Series(items) => items
+            .iter()
+            .map(|item| limiter(item, spec))
+            .reduce(Limit::series)
+            .unwrap_or(Limit {
+                positive: false,
+                open: false,
+            }),
+        Tree::Parallel(items) => items
+            .iter()
+            .map(|item| limiter(item, spec))
+            .reduce(Limit::parallel)
+            .unwrap_or(Limit {
+                positive: false,
+                open: true,
+            }),
     }
 }
 
 fn branch_limiter(tree: &Tree, spec: &DiagramSpec) -> bool {
-    match tree {
-        Tree::Series(items) => items.iter().any(|item| direct_limiter(item, spec)),
-        item => direct_limiter(item, spec),
-    }
+    limiter(tree, spec).positive
 }
 
 fn walk_diodes(
@@ -556,7 +746,7 @@ fn walk_diodes(
             }
         }
         Tree::Series(items) => {
-            let limited = inherited_limiter || items.iter().any(|item| direct_limiter(item, spec));
+            let limited = inherited_limiter || items.iter().any(|item| branch_limiter(item, spec));
             for item in items {
                 walk_diodes(item, limited, spec, missing, shared);
             }
@@ -594,9 +784,15 @@ fn walk_diodes(
 }
 
 fn check_diode_protection(spec: &DiagramSpec, tree: &Tree, issues: &mut Vec<Issue>) {
+    let source_limiter = spec
+        .nodes
+        .iter()
+        .find(|node| node.kind == "battery")
+        .and_then(|node| number(node, "internal_resistance_ohm"))
+        .is_some_and(|resistance| resistance > EPSILON);
     let mut missing = Vec::new();
     let mut shared = Vec::new();
-    walk_diodes(tree, false, spec, &mut missing, &mut shared);
+    walk_diodes(tree, source_limiter, spec, &mut missing, &mut shared);
     missing.sort_unstable();
     missing.dedup();
     let unbalanced: BTreeSet<_> = shared.iter().flatten().copied().collect();

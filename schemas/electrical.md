@@ -62,9 +62,11 @@ series-parallel circuit when enough values are present. Ideal wires have no
 resistance. A closed switch and an ideal inductor have none either, an open
 switch or capacitor is an open circuit, meters use their stated internal or
 input resistance, and a lamp can use `resistance_ohm` or the resistance implied
-by `voltage_v` and `power_w`. Unknown parts, nonlinear diodes, multiple
-batteries and unsupported topologies skip the exact calculation rather than
-guessing.
+by `voltage_v` and `power_w`. In an open branch, zero current still fixes the
+voltage of regions connected to the branch terminals through resistive parts;
+genuinely floating regions are skipped. Unknown parts, nonlinear diodes,
+multiple batteries and unsupported topologies skip the exact calculation rather
+than guessing.
 
 When the circuit can be solved, the validator compares `reading_a` and
 `reading_v` with the nominal current or probe voltage, checks meter ranges,
@@ -79,5 +81,6 @@ Diodes and LEDs are nonlinear, so the validator does not calculate their exact
 current. It does reject unsafe wiring that is clearly wrong independent of the
 exact current: a forward diode or LED with no series current-limiting part
 (`missing_current_limit`) and parallel diode or LED branches sharing one
-limiter (`unbalanced_parallel_diodes`). Give each parallel branch its own
-series resistor.
+limiter (`unbalanced_parallel_diodes`). Series resistance can be a resistive
+network, and documented battery internal resistance counts for one diode. Give
+each parallel branch its own series resistor.

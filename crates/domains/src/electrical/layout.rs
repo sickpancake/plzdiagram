@@ -82,7 +82,7 @@ impl Tree {
         }
     }
 
-    fn parts(&self, out: &mut Vec<Pin>) {
+    pub(super) fn parts(&self, out: &mut Vec<Pin>) {
         match self {
             &Tree::Part(node, entry) => out.push((node, entry)),
             Tree::Series(items) | Tree::Parallel(items) => items.iter().for_each(|t| t.parts(out)),
