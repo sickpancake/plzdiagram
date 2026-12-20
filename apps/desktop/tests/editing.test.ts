@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  insertSeriesPart,
+  nextNodeId,
+  parsePropertyInput,
+  propertyInputValue,
+  removeSeriesPart,
+  updateNodeDetails,
+} from "../src/editing.ts";
+import type { CatalogPart } from "../src/backend.ts";
+import type { DiagramSpec } from "../src/generated/spec.ts";
+
+const catalog: CatalogPart[] = [
+  { kind: "battery", ports: ["positive", "negative"], properties: [] },
+  { kind: "resistor", ports: ["a", "b"], properties: [] },
+  { kind: "led", ports: ["anode", "cathode"], properties: [] },
+];
+
+const spec: DiagramSpec = {
+  domain: "electrical",
+  nodes: [
+    { id: "B1", type: "battery" },
+    { id: "R1", type: "resistor" },
+  ],
+  edges: [{ from: "B1.positive", to: "R1.a" }],
+};
+
+test("insertSeriesPart splices a two-pin part into an existing wire", () => {
+  const result = insertSeriesPart(spec, "B1", "resistor", catalog);
+  assert.equal(result?.id, "R2");
+  assert.deepEqual(result?.spec.edges, [
+    { from: "B1.positive", to: "R2.a" },
+    { from: "R2.b", to: "R1.a" },
+  ]);
+  assert.deepEqual(
+    result?.spec.nodes.map((node) => node.id),
+    ["B1", "R2", "R1"],
+  );
+  assert.equal(spec.edges?.length, 1);
+});
+
+test("removeSeriesPart reverses a series insertion", () => {
+  const inserted = insertSeriesPart(spec, "B1", "resistor", catalog);
+  const removed = removeSeriesPart(inserted!.spec, inserted!.id, catalog);
+  assert.deepEqual(removed, spec);
+});
+
+test("removeSeriesPart drops a parallel branch without shorting the other branch", () => {
+  const parallel: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+      { id: "D1", type: "led" },
+      { id: "D2", type: "led" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "D1.anode" },
+      { from: "R1.b", to: "D2.anode" },
+      { from: "D1.cathode", to: "B1.negative" },
+      { from: "D2.cathode", to: "B1.negative" },
+    ],
+  };
+  const removed = removeSeriesPart(parallel, "D1", catalog);
+  assert.deepEqual(removed?.nodes.map((node) => node.id), ["B1", "R1", "D2"]);
+  assert.deepEqual(removed?.edges, [
+    { from: "B1.positive", to: "R1.a" },
+    { from: "R1.b", to: "D2.anode" },
+    { from: "D2.cathode", to: "B1.negative" },
+  ]);
+});
+
+test("insertSeriesPart rejects parts without a series connection", () => {
+  assert.equal(insertSeriesPart(spec, "missing", "resistor", catalog), undefined);
+  assert.equal(insertSeriesPart({ ...spec, edges: [] }, "B1", "resistor", catalog), undefined);
+});
+
+test("nextNodeId chooses the first free conventional designator", () => {
+  assert.equal(nextNodeId(spec, "resistor"), "R2");
+  assert.equal(nextNodeId(spec, "capacitor"), "C1");
+});
+
+test("updateNodeDetails edits label and properties without changing the input", () => {
+  const updated = updateNodeDetails(spec, "R1", " 470 Ω ", { resistance_ohm: 470 });
+  const node = updated.nodes.find((item) => item.id === "R1");
+  assert.equal(node?.label, "470 Ω");
+  assert.deepEqual(node?.props, { resistance_ohm: 470 });
+  assert.equal(spec.nodes[1].label, undefined);
+});
+
+test("property input parsing handles numbers, choices, arrays and deletion", () => {
+  assert.deepEqual(parsePropertyInput("470", "nonnegative"), { ok: true, value: 470 });
+  assert.deepEqual(parsePropertyInput("red", "choice"), { ok: true, value: "red" });
+  assert.deepEqual(parsePropertyInput("R1, R2", "across"), { ok: true, value: ["R1", "R2"] });
+  assert.deepEqual(parsePropertyInput("", "positive"), { ok: true, value: undefined });
+  assert.deepEqual(parsePropertyInput("abc", "positive"), { ok: false });
+  assert.equal(propertyInputValue(["R1", "R2"]), "R1, R2");
+  assert.equal(propertyInputValue(9), "9");
+});

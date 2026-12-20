@@ -59,6 +59,53 @@ fn resolve_layout(source: &str) -> Result<ResolvedLayout, CommandError> {
 }
 
 #[derive(Serialize)]
+struct CatalogProperty {
+    name: &'static str,
+    argument: &'static str,
+    choices: Vec<&'static str>,
+}
+
+#[derive(Serialize)]
+struct CatalogPart {
+    kind: &'static str,
+    ports: Vec<&'static str>,
+    properties: Vec<CatalogProperty>,
+}
+
+#[tauri::command]
+fn list_catalog() -> Vec<CatalogPart> {
+    use plzdiagram_domains::electrical::catalog::{Argument, PARTS};
+
+    PARTS
+        .iter()
+        .map(|part| CatalogPart {
+            kind: part.kind,
+            ports: part.ports.to_vec(),
+            properties: part
+                .props
+                .iter()
+                .map(|(name, argument)| {
+                    let (argument, choices) = match *argument {
+                        Argument::Number => ("number", Vec::new()),
+                        Argument::Positive => ("positive", Vec::new()),
+                        Argument::NonNegative => ("nonnegative", Vec::new()),
+                        Argument::Count => ("count", Vec::new()),
+                        Argument::Fraction => ("fraction", Vec::new()),
+                        Argument::Choice(options) => ("choice", options.to_vec()),
+                        Argument::Across => ("across", Vec::new()),
+                    };
+                    CatalogProperty {
+                        name,
+                        argument,
+                        choices,
+                    }
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+#[derive(Serialize)]
 struct Example {
     id: &'static str,
     title: &'static str,
@@ -99,6 +146,7 @@ fn list_examples() -> Vec<Example> {
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            list_catalog,
             list_examples,
             render_svg,
             resolve_layout,
@@ -119,6 +167,23 @@ mod tests {
             assert!(render_svg(example.source).unwrap().starts_with("<svg"));
             assert!(resolve_layout(example.source).is_ok());
         }
+    }
+
+    #[test]
+    fn catalog_exposes_ports_properties_and_choices() {
+        let catalog = list_catalog();
+        let resistor = catalog.iter().find(|part| part.kind == "resistor").unwrap();
+        assert_eq!(resistor.ports, ["a", "b"]);
+        assert!(resistor.properties.iter().any(|property| {
+            property.name == "resistance_ohm" && property.argument == "nonnegative"
+        }));
+        let led = catalog.iter().find(|part| part.kind == "led").unwrap();
+        let color = led
+            .properties
+            .iter()
+            .find(|property| property.name == "color")
+            .unwrap();
+        assert!(color.choices.contains(&"red"));
     }
 
     #[test]

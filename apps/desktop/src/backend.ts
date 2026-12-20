@@ -20,6 +20,19 @@ export interface Example {
   source: string;
 }
 
+export interface CatalogProperty {
+  name: string;
+  argument: string;
+  choices: string[];
+}
+
+export interface CatalogPart {
+  kind: string;
+  ports: string[];
+  properties: CatalogProperty[];
+}
+
+export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const listExamples = () => invoke<Example[]>("list_examples");
 export const validateSpec = (source: string) =>
   invoke<Issue[]>("validate_spec", { source });

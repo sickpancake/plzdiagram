@@ -1,0 +1,167 @@
+import type { CatalogPart } from "./backend";
+import type { DiagramSpec } from "./generated/spec";
+
+const PREFIXES: Record<string, string> = {
+  ammeter: "A",
+  battery: "B",
+  capacitor: "C",
+  diode: "D",
+  ground: "G",
+  inductor: "L",
+  lamp: "LA",
+  led: "D",
+  resistor: "R",
+  switch: "SW",
+  voltmeter: "V",
+};
+
+function copySpec(spec: DiagramSpec): DiagramSpec {
+  return JSON.parse(JSON.stringify(spec)) as DiagramSpec;
+}
+
+export function nextNodeId(spec: DiagramSpec, kind: string): string {
+  const prefix = PREFIXES[kind] ?? kind.slice(0, 1).toUpperCase();
+  const used = new Set(spec.nodes.map((node) => node.id));
+  let index = 1;
+  while (used.has(`${prefix}${index}`)) index += 1;
+  return `${prefix}${index}`;
+}
+
+export function insertSeriesPart(
+  source: DiagramSpec,
+  selectedId: string,
+  newKind: string,
+  catalog: CatalogPart[],
+): { spec: DiagramSpec; id: string } | undefined {
+  const selected = source.nodes.find((node) => node.id === selectedId);
+  const selectedPart = catalog.find((part) => part.kind === selected?.type);
+  const addedPart = catalog.find((part) => part.kind === newKind);
+  if (!selected || selectedPart?.ports.length !== 2 || addedPart?.ports.length !== 2) {
+    return undefined;
+  }
+
+  const edges = source.edges ?? [];
+  const edgeIndex = edges.findIndex((edge) =>
+    selectedPart.ports.some(
+      (port) =>
+        edge.from === `${selectedId}.${port}` || edge.to === `${selectedId}.${port}`,
+    ),
+  );
+  if (edgeIndex < 0) return undefined;
+
+  const spec = copySpec(source);
+  const editEdges = spec.edges ?? [];
+  const edge = editEdges[edgeIndex];
+  if (!edge) return undefined;
+  const selectedPort = selectedPart.ports.find(
+    (port) =>
+      edge.from === `${selectedId}.${port}` || edge.to === `${selectedId}.${port}`,
+  );
+  if (!selectedPort) return undefined;
+
+  const id = nextNodeId(spec, newKind);
+  const selectedEndpoint = `${selectedId}.${selectedPort}`;
+  const otherEndpoint = edge.from === selectedEndpoint ? edge.to : edge.from;
+  const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
+  spec.nodes.splice(nodeIndex + 1, 0, { id, type: newKind });
+  editEdges.splice(
+    edgeIndex,
+    1,
+    { from: selectedEndpoint, to: `${id}.${addedPart.ports[0]}` },
+    { from: `${id}.${addedPart.ports[1]}`, to: otherEndpoint },
+  );
+  spec.edges = editEdges;
+  return { spec, id };
+}
+
+export function removeSeriesPart(
+  source: DiagramSpec,
+  id: string,
+  catalog: CatalogPart[],
+): DiagramSpec | undefined {
+  const node = source.nodes.find((item) => item.id === id);
+  const part = catalog.find((item) => item.kind === node?.type);
+  if (!node || part?.ports.length !== 2) return undefined;
+
+  const edges = source.edges ?? [];
+  const incident = edges
+    .map((edge, index) => {
+      const port = part.ports.find(
+        (name) => edge.from === `${id}.${name}` || edge.to === `${id}.${name}`,
+      );
+      return { edge, index, port };
+    })
+    .filter((item) => item.port);
+  if (incident.length !== 2 || new Set(incident.map((item) => item.port)).size !== 2) {
+    return undefined;
+  }
+
+  const [first, second] = incident;
+  if (!first?.port || !second?.port) return undefined;
+  const otherEndpoints = [first, second].map(({ edge, port }) => {
+    const endpoint = `${id}.${port}`;
+    return edge.from === endpoint ? edge.to : edge.from;
+  });
+  if (otherEndpoints.some((endpoint) => endpoint.startsWith(`${id}.`))) return undefined;
+
+  const spec = copySpec(source);
+  spec.nodes = spec.nodes.filter((item) => item.id !== id);
+  const editEdges = spec.edges ?? [];
+  for (const index of incident.map((item) => item.index).sort((a, b) => b - a)) {
+    editEdges.splice(index, 1);
+  }
+  const hasWire = (endpoint: string) =>
+    editEdges.some((edge) => edge.from === endpoint || edge.to === endpoint);
+  if (!hasWire(otherEndpoints[0]!) && !hasWire(otherEndpoints[1]!)) {
+    editEdges.push({ from: otherEndpoints[0]!, to: otherEndpoints[1]! });
+  }
+  spec.edges = editEdges;
+  return spec;
+}
+
+export function updateNodeDetails(
+  source: DiagramSpec,
+  id: string,
+  label: string | undefined,
+  props: Record<string, unknown>,
+): DiagramSpec {
+  const spec = copySpec(source);
+  const node = spec.nodes.find((item) => item.id === id);
+  if (!node) return spec;
+  if (label?.trim()) {
+    node.label = label.trim();
+  } else {
+    delete node.label;
+  }
+  if (Object.keys(props).length) {
+    node.props = props;
+  } else {
+    delete node.props;
+  }
+  return spec;
+}
+
+export function parsePropertyInput(
+  input: string,
+  argument: string,
+): { ok: true; value: unknown } | { ok: false } {
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: true, value: undefined };
+  if (argument === "choice") return { ok: true, value: trimmed };
+  if (argument === "across") {
+    return {
+      ok: true,
+      value: trimmed
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    };
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? { ok: true, value } : { ok: false };
+}
+
+export function propertyInputValue(value: unknown): string {
+  if (Array.isArray(value)) return value.join(", ");
+  return value === undefined || value === null ? "" : String(value);
+}

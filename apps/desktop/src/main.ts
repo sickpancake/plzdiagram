@@ -1,14 +1,23 @@
 import "./styles.css";
 import {
   commandError,
+  listCatalog,
   listExamples,
   renderSvg,
   resolveLayout,
   validateSpec,
+  type CatalogPart,
   type CommandError,
   type Example,
   type Issue,
 } from "./backend";
+import {
+  insertSeriesPart,
+  parsePropertyInput,
+  propertyInputValue,
+  removeSeriesPart,
+  updateNodeDetails,
+} from "./editing";
 import type { ResolvedLayout } from "./generated/layout";
 import type { DiagramSpec } from "./generated/spec";
 import { counts, displayJson, findNode, formatSpec, parseSpec } from "./spec";
@@ -33,6 +42,8 @@ root.innerHTML = `
         <select id="example-select" aria-label="Load example"></select>
       </label>
       <div class="top-actions">
+        <select id="part-select" aria-label="Component to insert"></select>
+        <button id="add-part-button" type="button" disabled>Insert part</button>
         <button id="format-button" type="button">Format</button>
         <button id="copy-button" type="button">Copy JSON</button>
         <button id="render-button" class="primary" type="button">Render</button>
@@ -105,6 +116,8 @@ function element<T extends HTMLElement>(selector: string): T {
 
 const editor = element<HTMLTextAreaElement>("#editor");
 const exampleSelect = element<HTMLSelectElement>("#example-select");
+const partSelect = element<HTMLSelectElement>("#part-select");
+const addPartButton = element<HTMLButtonElement>("#add-part-button");
 const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
 const renderButton = element<HTMLButtonElement>("#render-button");
@@ -123,6 +136,7 @@ const issueCount = element<HTMLElement>("#issue-count");
 const issuesElement = element<HTMLElement>("#issues");
 const inspector = element<HTMLElement>("#inspector");
 
+let catalog: CatalogPart[] = [];
 let examples: Example[] = [];
 let latestSpec: DiagramSpec | undefined;
 let latestLayout: ResolvedLayout | undefined;
@@ -326,7 +340,64 @@ function highlightSelection() {
   stage.querySelector<SVGGElement>(selector)?.classList.add("selected");
 }
 
+function insertableParts(): CatalogPart[] {
+  return catalog.filter(
+    (part) =>
+      part.ports.length === 2 && !["ammeter", "battery", "voltmeter"].includes(part.kind),
+  );
+}
+
+function updateInsertState() {
+  addPartButton.disabled = !selectedNode || insertableParts().length === 0;
+}
+
+function propertyControl(
+  name: string,
+  argument: string,
+  choices: string[],
+  value: unknown,
+): string {
+  const current = propertyInputValue(value);
+  const data = `data-prop="${escapeHtml(name)}" data-argument="${escapeHtml(argument)}"`;
+  if (argument === "choice") {
+    const options = ["", ...choices]
+      .map((choice) => {
+        const selected = choice === current ? " selected" : "";
+        const label = choice || "Unset";
+        return `<option value="${escapeHtml(choice)}"${selected}>${escapeHtml(label)}</option>`;
+      })
+      .join("");
+    return `<select ${data}>${options}</select>`;
+  }
+  const mode = argument === "across" ? "text" : "decimal";
+  return `<input ${data} inputmode="${mode}" value="${escapeHtml(current)}" />`;
+}
+
+function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): string {
+  const part = catalog.find((item) => item.kind === node.type);
+  const props = (node.props ?? {}) as Record<string, unknown>;
+  if (!part) {
+    return `<pre>${escapeHtml(displayJson(node.props))}</pre>`;
+  }
+  const fields = part.properties
+    .map(
+      (property) => `
+        <label class="property-field">
+          <span>${escapeHtml(property.name)}</span>
+          ${propertyControl(property.name, property.argument, property.choices, props[property.name])}
+        </label>`,
+    )
+    .join("");
+  const known = new Set(part.properties.map((property) => property.name));
+  const extra = Object.fromEntries(Object.entries(props).filter(([name]) => !known.has(name)));
+  const extraHtml = Object.keys(extra).length
+    ? `<h2>Other properties</h2><pre>${escapeHtml(displayJson(extra))}</pre>`
+    : "";
+  return `${fields || "<p class='muted-text'>No typed properties.</p>"}${extraHtml}`;
+}
+
 function renderInspector() {
+  updateInsertState();
   if (!selectedNode) {
     inspector.innerHTML = `
       <div class="inspector-empty">
@@ -370,11 +441,19 @@ function renderInspector() {
     <section class="component-summary">
       <span class="component-type">${escapeHtml(node.type)}</span>
       <h2>${escapeHtml(node.id)}</h2>
-      <p>${escapeHtml(node.label || "No label")}</p>
+      <label class="label-field">
+        <span>Label</span>
+        <input data-edit="label" value="${escapeHtml(node.label ?? "")}" placeholder="No label" />
+      </label>
+      ${
+        insertableParts().some((part) => part.kind === node.type)
+          ? `<button class="danger-button" data-action="delete" type="button">Delete part</button>`
+          : ""
+      }
     </section>
     <section>
       <h2>Properties</h2>
-      <pre>${escapeHtml(displayJson(node.props))}</pre>
+      ${propertiesEditor(node)}
     </section>
     ${geometry}
   `;
@@ -439,6 +518,62 @@ function loadExample(id: string) {
   scheduleRefresh(0);
 }
 
+function replaceDocument(spec: DiagramSpec) {
+  editor.value = `${JSON.stringify(spec, null, 2)}\n`;
+  updateDocumentState();
+  updateCursor();
+  scheduleRefresh(0);
+}
+
+function insertPart() {
+  if (!latestSpec || !selectedNode) return;
+  const result = insertSeriesPart(latestSpec, selectedNode, partSelect.value, catalog);
+  if (!result) {
+    setStatus("Select a wired two-pin part", "error");
+    return;
+  }
+  selectedNode = result.id;
+  autoFit = true;
+  replaceDocument(result.spec);
+}
+
+function deleteSelectedPart() {
+  if (!latestSpec || !selectedNode) return;
+  const updated = removeSeriesPart(latestSpec, selectedNode, catalog);
+  if (!updated) {
+    setStatus("Delete needs a series two-pin part", "error");
+    return;
+  }
+  selectedNode = undefined;
+  autoFit = true;
+  replaceDocument(updated);
+}
+
+function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
+  if (!latestSpec || !selectedNode) return;
+  const node = findNode(latestSpec, selectedNode);
+  if (!node) return;
+
+  const props = { ...((node.props ?? {}) as Record<string, unknown>) };
+  let label = node.label ?? undefined;
+  if (target.dataset.edit === "label") {
+    label = target.value;
+  } else if (target.dataset.prop) {
+    const parsed = parsePropertyInput(target.value, target.dataset.argument ?? "");
+    target.classList.toggle("invalid", !parsed.ok);
+    if (!parsed.ok) return;
+    if (parsed.value === undefined) {
+      delete props[target.dataset.prop];
+    } else {
+      props[target.dataset.prop] = parsed.value;
+    }
+  } else {
+    return;
+  }
+
+  replaceDocument(updateNodeDetails(latestSpec, selectedNode, label, props));
+}
+
 async function copyJson() {
   try {
     await navigator.clipboard.writeText(editor.value);
@@ -460,7 +595,9 @@ async function boot() {
   renderInspector();
   setStatus("Loading", "working");
   try {
-    examples = await listExamples();
+    const [loadedExamples, loadedCatalog] = await Promise.all([listExamples(), listCatalog()]);
+    examples = loadedExamples;
+    catalog = loadedCatalog;
     exampleSelect.replaceChildren(
       ...examples.map((example) => {
         const option = document.createElement("option");
@@ -469,6 +606,15 @@ async function boot() {
         return option;
       }),
     );
+    partSelect.replaceChildren(
+      ...insertableParts().map((part) => {
+        const option = document.createElement("option");
+        option.value = part.kind;
+        option.textContent = part.kind;
+        return option;
+      }),
+    );
+    updateInsertState();
     if (examples[0]) {
       exampleSelect.value = examples[0].id;
       loadExample(examples[0].id);
@@ -490,6 +636,17 @@ editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
 exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
+addPartButton.addEventListener("click", insertPart);
+inspector.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : undefined;
+  if (target?.closest("[data-action='delete']")) deleteSelectedPart();
+});
+inspector.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+    applyInspectorEdit(target);
+  }
+});
 formatButton.addEventListener("click", () => {
   const formatted = formatSpec(editor.value);
   if (!formatted) return;
