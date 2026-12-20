@@ -86,6 +86,7 @@ root.innerHTML = `
           <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
           <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
           <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
+          <button id="revert-button" type="button" title="Reload the last saved file" disabled>Revert</button>
           <button id="undo-button" type="button" title="Undo (Ctrl/⌘+Z)" disabled>Undo</button>
           <button id="redo-button" type="button" title="Redo (Ctrl/⌘+Shift+Z or Ctrl+Y)" disabled>Redo</button>
           <button id="format-button" type="button">Format</button>
@@ -166,6 +167,7 @@ const copyButton = element<HTMLButtonElement>("#copy-button");
 const openButton = element<HTMLButtonElement>("#open-button");
 const saveButton = element<HTMLButtonElement>("#save-button");
 const saveAsButton = element<HTMLButtonElement>("#save-as-button");
+const revertButton = element<HTMLButtonElement>("#revert-button");
 const undoButton = element<HTMLButtonElement>("#undo-button");
 const redoButton = element<HTMLButtonElement>("#redo-button");
 const renderButton = element<HTMLButtonElement>("#render-button");
@@ -353,6 +355,8 @@ function updateDocumentState() {
     documentState.className = "ok-text";
   }
 
+  revertButton.disabled =
+    !documentPath || savedFileSource === undefined || editor.value === savedFileSource;
   const example = examples.find((item) => item.source === editor.value);
   exampleSelect.value = example?.id ?? "";
 }
@@ -784,6 +788,14 @@ async function refresh() {
   renderInspector();
 }
 
+function revertDocument() {
+  if (!documentPath || savedFileSource === undefined || editor.value === savedFileSource) return;
+  selectedNode = undefined;
+  autoFit = true;
+  commitDocument(savedFileSource);
+  showToast(`Reverted to ${pathFilename(documentPath)}`);
+}
+
 function loadExample(id: string) {
   const example = examples.find((item) => item.id === id);
   if (!example) return;
@@ -1023,6 +1035,7 @@ editor.addEventListener("select", updateCursor);
 openButton.addEventListener("click", () => void openDocumentFile());
 saveButton.addEventListener("click", () => void saveDocumentFile());
 saveAsButton.addEventListener("click", () => void saveDocumentFile(true));
+revertButton.addEventListener("click", revertDocument);
 undoButton.addEventListener("click", undoDocument);
 redoButton.addEventListener("click", redoDocument);
 exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));

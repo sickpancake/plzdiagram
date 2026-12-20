@@ -44,7 +44,7 @@ parallel (with the voltmeter `across` path filled in), taps a chosen pin with a 
 symbol, duplicates branch parts in parallel, deletes, rotates or replaces parts, renames
 them while updating wire and meter references, edits labels and catalog properties,
 supports undo/redo, opens spec JSON files in a native picker, tracks unsaved
-changes, saves them back to the chosen path, and exports SVG, PNG, vector PDF or resolved layout JSON to Downloads. Other layouts, additional
+changes, reverts to the saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or resolved layout JSON to Downloads. Other layouts, additional
 domain rules and freeform visual editing are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
