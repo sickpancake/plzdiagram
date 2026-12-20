@@ -475,14 +475,37 @@ function highlightSelection() {
   stage.querySelector<SVGGElement>(selector)?.classList.add("selected");
 }
 
+const BRANCH_KINDS = ["resistor", "capacitor", "inductor", "switch", "lamp", "led", "diode"];
+
+function branchParts(): CatalogPart[] {
+  return catalog.filter((part) => part.ports.length === 2 && BRANCH_KINDS.includes(part.kind));
+}
+
 function insertableParts(): CatalogPart[] {
-  return catalog.filter(
-    (part) =>
-      part.ports.length === 2 && !["ammeter", "battery", "voltmeter"].includes(part.kind),
-  );
+  const kinds =
+    insertMode.value === "parallel"
+      ? [...BRANCH_KINDS, "voltmeter"]
+      : [...BRANCH_KINDS, "battery", "ammeter"];
+  return catalog.filter((part) => part.ports.length === 2 && kinds.includes(part.kind));
 }
 
 function updateInsertState() {
+  const insertable = insertableParts();
+  const kindSignature = insertable.map((part) => part.kind).join("\0");
+  if (partSelect.dataset.kinds !== kindSignature) {
+    const previous = partSelect.value;
+    partSelect.dataset.kinds = kindSignature;
+    partSelect.replaceChildren(
+      ...insertable.map((part) => {
+        const option = document.createElement("option");
+        option.value = part.kind;
+        option.textContent = part.kind;
+        return option;
+      }),
+    );
+    if (insertable.some((part) => part.kind === previous)) partSelect.value = previous;
+  }
+
   const node = selectedNode && latestSpec ? findNode(latestSpec, selectedNode) : undefined;
   const part = catalog.find((item) => item.kind === node?.type);
   const ports = insertMode.value === "series" && part?.ports.length === 2 ? part.ports : [];
@@ -499,7 +522,7 @@ function updateInsertState() {
     );
   }
   insertPin.disabled = ports.length === 0;
-  addPartButton.disabled = part?.ports.length !== 2 || insertableParts().length === 0;
+  addPartButton.disabled = part?.ports.length !== 2 || insertable.length === 0;
 }
 
 function propertyControl(
@@ -588,12 +611,12 @@ function renderInspector() {
     }
   }
 
-  const replaceable = insertableParts().some((part) => part.kind === node.type);
+  const replaceable = branchParts().some((part) => part.kind === node.type);
   const typeControl = replaceable
     ? `<label class="type-field">
         <span>Type</span>
         <select data-edit="kind">
-          ${insertableParts()
+          ${branchParts()
             .map(
               (part) =>
                 `<option value="${escapeHtml(part.kind)}"${part.kind === node.type ? " selected" : ""}>${escapeHtml(part.kind)}</option>`,
@@ -618,7 +641,7 @@ function renderInspector() {
             : ""
         }
         ${
-          insertableParts().some((part) => part.kind === node.type)
+          catalog.find((part) => part.kind === node.type)?.ports.length === 2
             ? `<button class="danger-button" data-action="delete" type="button">Delete part</button>`
             : ""
         }
@@ -848,14 +871,6 @@ async function boot() {
         const option = document.createElement("option");
         option.value = example.id;
         option.textContent = example.title;
-        return option;
-      }),
-    );
-    partSelect.replaceChildren(
-      ...insertableParts().map((part) => {
-        const option = document.createElement("option");
-        option.value = part.kind;
-        option.textContent = part.kind;
         return option;
       }),
     );

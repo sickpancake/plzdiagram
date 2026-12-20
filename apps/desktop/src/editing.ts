@@ -75,14 +75,14 @@ export function insertSeriesPart(
   const otherEndpoint = edge.from === selectedEndpoint ? edge.to : edge.from;
   const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
   spec.nodes.splice(nodeIndex + 1, 0, { id, type: newKind });
-  const selectedFirst =
+  const selectedIsUpstream =
     (selectedPort === selectedPart.ports[0]) === (selected.type === "battery");
-  const firstWire = selectedFirst
-    ? { from: selectedEndpoint, to: `${id}.${addedPart.ports[0]}` }
-    : { from: otherEndpoint, to: `${id}.${addedPart.ports[0]}` };
-  const secondWire = selectedFirst
-    ? { from: `${id}.${addedPart.ports[1]}`, to: otherEndpoint }
-    : { from: `${id}.${addedPart.ports[1]}`, to: selectedEndpoint };
+  const upstream = selectedIsUpstream ? selectedEndpoint : otherEndpoint;
+  const downstream = selectedIsUpstream ? otherEndpoint : selectedEndpoint;
+  const inputPort = addedPart.kind === "battery" ? addedPart.ports[1] : addedPart.ports[0];
+  const outputPort = addedPart.kind === "battery" ? addedPart.ports[0] : addedPart.ports[1];
+  const firstWire = { from: upstream, to: `${id}.${inputPort}` };
+  const secondWire = { from: `${id}.${outputPort}`, to: downstream };
   editEdges.splice(edgeIndex, 1, firstWire, secondWire);
   spec.edges = editEdges;
   return { spec, id };
@@ -115,7 +115,9 @@ export function insertParallelPart(
   const spec = copySpec(source);
   const id = nextNodeId(spec, newKind);
   const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
-  spec.nodes.splice(nodeIndex + 1, 0, { id, type: newKind });
+  const addedNode: DiagramSpec["nodes"][number] = { id, type: newKind };
+  if (newKind === "voltmeter") addedNode.props = { across: [selectedId] };
+  spec.nodes.splice(nodeIndex + 1, 0, addedNode);
   const editEdges = spec.edges ?? [];
   editEdges.push(
     { from: firstSide, to: `${id}.${addedPart.ports[0]}` },

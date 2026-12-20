@@ -30,6 +30,8 @@ const catalog: CatalogPart[] = [
     ],
   },
   { kind: "led", ports: ["anode", "cathode"], properties: [] },
+  { kind: "ammeter", ports: ["positive", "negative"], properties: [] },
+  { kind: "voltmeter", ports: ["positive", "negative"], properties: [] },
 ];
 
 const spec: DiagramSpec = {
@@ -84,6 +86,26 @@ test("insertSeriesPart can target the selected pin", () => {
   ]);
 });
 
+test("insertSeriesPart orientates an inserted battery as a source", () => {
+  const loop: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const result = insertSeriesPart(loop, "R1", "battery", catalog, "b");
+  assert.deepEqual(result?.spec.edges, [
+    { from: "B1.positive", to: "R1.a" },
+    { from: "R1.b", to: "B2.negative" },
+    { from: "B2.positive", to: "B1.negative" },
+  ]);
+});
+
 test("insertSeriesPart rejects a selected pin shared by several wires", () => {
   const parallel: DiagramSpec = {
     domain: "electrical",
@@ -127,6 +149,27 @@ test("insertParallelPart adds a matching branch across a two-pin part", () => {
     result?.spec.nodes.map((node) => node.id),
     ["B1", "R1", "D1"],
   );
+});
+
+test("insertParallelPart wires a voltmeter across the selected part", () => {
+  const loop: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const result = insertParallelPart(loop, "R1", "voltmeter", catalog);
+  assert.equal(result?.id, "V1");
+  assert.deepEqual(result?.spec.nodes.at(-1)?.props, { across: ["R1"] });
+  assert.deepEqual(result?.spec.edges?.slice(-2), [
+    { from: "B1.positive", to: "V1.positive" },
+    { from: "V1.negative", to: "B1.negative" },
+  ]);
 });
 
 test("insertParallelPart rejects a pin shared by several wires", () => {
