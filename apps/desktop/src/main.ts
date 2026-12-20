@@ -664,7 +664,26 @@ function nominalReading(node: NonNullable<ReturnType<typeof findNode>>): number 
 
 function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): string {
   const values = latestOperatingPoint?.parts.find((part) => part.id === node.id);
-  if (!values) return "";
+  if (!values) {
+    const part = catalog.find((item) => item.kind === node.type);
+    if (
+      !latestOperatingPoint ||
+      latestOperatingPoint.status === "complete" ||
+      part?.ports.length !== 2 ||
+      node.type === "battery"
+    ) {
+      return "";
+    }
+    const reason =
+      latestOperatingPoint.status === "short"
+        ? "Unavailable because the ideal circuit shorts its battery."
+        : "Unavailable for this nonlinear, incomplete or unsupported circuit.";
+    return `
+      <section>
+        <h2>Nominal DC</h2>
+        <p class="muted-text">${reason}</p>
+      </section>`;
+  }
   const rows: string[] = [];
   if (values.voltageV !== undefined) {
     rows.push(`<dt>Voltage</dt><dd>${measurementText(values.voltageV, "V")}</dd>`);
