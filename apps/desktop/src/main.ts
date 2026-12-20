@@ -127,10 +127,10 @@ root.innerHTML = `
         </div>
         <div class="export-bar" aria-label="Export drawing">
           <span>Export</span>
-          <button id="export-svg" type="button" title="Export the rendered SVG to Downloads">SVG</button>
-          <button id="export-png" type="button" title="Export a PNG image to Downloads">PNG</button>
-          <button id="export-pdf" type="button" title="Export a vector PDF to Downloads">PDF</button>
-          <button id="export-layout" type="button" title="Export the resolved layout JSON to Downloads">JSON</button>
+          <button id="export-svg" type="button" title="Save the rendered SVG">SVG</button>
+          <button id="export-png" type="button" title="Save a PNG image">PNG</button>
+          <button id="export-pdf" type="button" title="Save a vector PDF">PDF</button>
+          <button id="export-layout" type="button" title="Save the resolved layout JSON">JSON</button>
         </div>
       </section>
 
@@ -982,10 +982,10 @@ async function exportDocument(kind: "svg" | "png" | "pdf" | "layout") {
   const labels = { svg: "SVG", png: "PNG", pdf: "PDF", layout: "Layout JSON" } as const;
   const exporters = { svg: exportSvg, png: exportPng, pdf: exportPdf, layout: exportLayout } as const;
   try {
-    setStatus("Exporting", "working");
     const path = await exporters[kind](editor.value);
+    if (!path) return;
     const filename = path.split(/[\/]/).pop() ?? path;
-    showToast(`${labels[kind]} saved to Downloads as ${filename}`);
+    showToast(`${labels[kind]} saved as ${filename}`);
     setStatus("Exported", "ok");
   } catch (error) {
     const command = commandError(error);

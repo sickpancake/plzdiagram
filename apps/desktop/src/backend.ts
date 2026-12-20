@@ -49,13 +49,13 @@ export interface SpecFile {
 }
 
 export const exportLayout = (source: string) =>
-  invoke<string>("export_layout", { source });
+  invoke<string | null>("export_layout", { source });
 export const exportPdf = (source: string) =>
-  invoke<string>("export_pdf", { source });
+  invoke<string | null>("export_pdf", { source });
 export const exportPng = (source: string) =>
-  invoke<string>("export_png", { source });
+  invoke<string | null>("export_png", { source });
 export const exportSvg = (source: string) =>
-  invoke<string>("export_svg", { source });
+  invoke<string | null>("export_svg", { source });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const openSpecFile = () => invoke<SpecFile | null>("open_spec_file");
 export const operatingPoint = (source: string) =>

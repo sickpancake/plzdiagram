@@ -4,8 +4,6 @@ use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Issue, ResolvedLayout
 use plzdiagram_domains::electrical::{NominalStatus, nominal_operating_point};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Debug, Serialize)]
@@ -78,40 +76,78 @@ fn command_error(code: &'static str, message: impl Into<String>) -> CommandError
     }
 }
 
-fn write_download(
+fn export_file_name(spec: &DiagramSpec, extension: &str) -> String {
+    let mut slug = String::new();
+    for character in spec.title.as_deref().unwrap_or_default().trim().chars() {
+        if character.is_ascii_alphanumeric() {
+            slug.push(character.to_ascii_lowercase());
+        } else if !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_matches('-');
+    format!("{}.{}", if slug.is_empty() { "circuit" } else { slug }, extension)
+}
+
+fn ensure_export_extension(mut path: PathBuf, extension: &str) -> PathBuf {
+    let suffix = format!(".{extension}");
+    let final_extension = extension.rsplit('.').next().unwrap_or(extension);
+    let has_extension = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.to_ascii_lowercase()
+                .ends_with(&format!(".{final_extension}"))
+        });
+    if has_extension {
+        return path;
+    }
+    let mut name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    name.push_str(&suffix);
+    path.set_file_name(name);
+    path
+}
+
+fn write_export(
     app: &tauri::AppHandle,
+    spec: &DiagramSpec,
     extension: &str,
     bytes: &[u8],
-) -> Result<String, CommandError> {
-    let downloads = app.path().download_dir().map_err(|error| {
+) -> Result<Option<String>, CommandError> {
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter("Export", &[extension.rsplit('.').next().unwrap_or(extension)])
+        .set_file_name(export_file_name(spec, extension))
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|error| {
         command_error(
             "export_failed",
-            format!("Cannot find the Downloads folder: {error}."),
+            format!("Cannot use the selected file: {error}."),
         )
     })?;
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|error| {
-            command_error(
-                "export_failed",
-                format!("The system clock is invalid: {error}."),
-            )
-        })?
-        .as_millis();
-    let path = downloads.join(format!("plzdiagram-{millis}.{extension}"));
+    let path = ensure_export_extension(path, extension);
     std::fs::write(&path, bytes).map_err(|error| {
         command_error(
             "export_failed",
             format!("Cannot write {}: {error}.", path.display()),
         )
     })?;
-    Ok(path.display().to_string())
+    Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command]
-fn export_svg(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
-    let svg = render_svg(source)?;
-    write_download(&app, "svg", svg.as_bytes())
+async fn export_svg(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+    let spec = parse_spec(&source)?;
+    let svg = render_svg(&source)?;
+    write_export(&app, &spec, "svg", svg.as_bytes())
 }
 
 #[tauri::command]
@@ -176,7 +212,6 @@ async fn save_spec_file(
     Ok(Some(path.display().to_string()))
 }
 
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct OperatingPartValues {
@@ -218,33 +253,36 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
 }
 
 #[tauri::command]
-fn export_pdf(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
-    let layout = resolve_layout(source)?;
+async fn export_pdf(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+    let spec = parse_spec(&source)?;
+    let layout = resolve_layout(&source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
         .export(&layout, ExportFormat::Pdf)
         .map_err(|error| command_error("export_failed", error.to_string()))?;
-    write_download(&app, "pdf", &bytes)
+    write_export(&app, &spec, "pdf", &bytes)
 }
 
 #[tauri::command]
-fn export_png(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
-    let layout = resolve_layout(source)?;
+async fn export_png(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+    let spec = parse_spec(&source)?;
+    let layout = resolve_layout(&source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
         .export(&layout, ExportFormat::Png)
         .map_err(|error| command_error("export_failed", error.to_string()))?;
-    write_download(&app, "png", &bytes)
+    write_export(&app, &spec, "png", &bytes)
 }
 
 #[tauri::command]
-fn export_layout(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
-    let layout = resolve_layout(source)?;
+async fn export_layout(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+    let spec = parse_spec(&source)?;
+    let layout = resolve_layout(&source)?;
     let bytes = serde_json::to_vec_pretty(&layout).map_err(|error| {
         command_error(
             "export_failed",
             format!("Cannot encode the resolved layout as JSON: {error}."),
         )
     })?;
-    write_download(&app, "layout.json", &bytes)
+    write_export(&app, &spec, "layout.json", &bytes)
 }
 
 #[derive(Serialize)]
@@ -405,7 +443,6 @@ mod tests {
         assert!(color.choices.contains(&"red"));
     }
 
-
     #[test]
     fn operating_point_exposes_nominal_values_by_component_id() {
         let example = list_examples()
@@ -417,6 +454,37 @@ mod tests {
         let resistor = point.parts.iter().find(|part| part.id == "R1").unwrap();
         assert!((resistor.voltage_v.unwrap() - 3.0).abs() < 1e-9);
         assert!((resistor.current_a.unwrap() - 0.003).abs() < 1e-9);
+    }
+
+    #[test]
+    fn export_file_names_use_the_spec_title() {
+        let mut spec: DiagramSpec = serde_json::from_str(
+            r#"{"domain":"electrical","title":"Voltage Divider!","nodes":[],"edges":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(export_file_name(&spec, "svg"), "voltage-divider.svg");
+        spec.title = None;
+        assert_eq!(export_file_name(&spec, "layout.json"), "circuit.layout.json");
+    }
+
+    #[test]
+    fn export_paths_gain_the_format_extension() {
+        assert_eq!(
+            ensure_export_extension(PathBuf::from("/tmp/circuit"), "svg"),
+            PathBuf::from("/tmp/circuit.svg")
+        );
+        assert_eq!(
+            ensure_export_extension(PathBuf::from("/tmp/circuit.svg"), "svg"),
+            PathBuf::from("/tmp/circuit.svg")
+        );
+        assert_eq!(
+            ensure_export_extension(PathBuf::from("/tmp/circuit"), "layout.json"),
+            PathBuf::from("/tmp/circuit.layout.json")
+        );
+        assert_eq!(
+            ensure_export_extension(PathBuf::from("/tmp/circuit.json"), "layout.json"),
+            PathBuf::from("/tmp/circuit.json")
+        );
     }
 
     #[test]
