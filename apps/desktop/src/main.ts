@@ -497,7 +497,7 @@ function addHitTargets(svg: SVGSVGElement) {
     hit.setAttribute("pointer-events", "stroke");
     hit.setAttribute("cursor", "help");
     hit.classList.add("wire-hit");
-    wire.insertAdjacentElement("afterend", hit);
+    svg.appendChild(hit);
   }
 }
 
