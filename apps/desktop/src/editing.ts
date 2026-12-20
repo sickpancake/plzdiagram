@@ -1,4 +1,4 @@
-import type { CatalogPart, Issue } from "./backend";
+import type { CatalogPart, Issue, OperatingPointValues } from "./backend";
 import type { DiagramSpec } from "./generated/spec";
 
 const PREFIXES: Record<string, string> = {
@@ -48,12 +48,81 @@ export function propertyDisplayName(name: string): string {
 }
 
 
+export function circuitSummaryText(
+  spec: DiagramSpec,
+  point: OperatingPointValues,
+  catalog: CatalogPart[],
+): string {
+  const lines = [spec.title?.trim() || "Untitled circuit"];
+  if (point.status !== "complete") {
+    lines.push(`Nominal ideal linear DC analysis: ${point.status}`);
+    return lines.join("\n");
+  }
 
+  const circuit: string[] = [];
+  if (point.loadResistanceOhm !== undefined) {
+    circuit.push(`equivalent load ${measurementText(point.loadResistanceOhm, "Ω")}`);
+  }
+  if (point.suppliedPowerW !== undefined) circuit.push(`supplied ${measurementText(point.suppliedPowerW, "W")}`);
+  if (point.absorbedPowerW !== undefined) circuit.push(`absorbed ${measurementText(point.absorbedPowerW, "W")}`);
+  if (circuit.length) lines.push(`Circuit: ${circuit.join("; ")}`);
 
+  const batteryValues = point.parts.find(
+    (part) => spec.nodes.find((node) => node.id === part.id)?.type === "battery",
+  );
+  const calculation = ohmLawText(
+    batteryValues?.voltageV === undefined ? undefined : Math.abs(batteryValues.voltageV),
+    point.loadResistanceOhm,
+    batteryValues?.currentA === undefined ? undefined : Math.abs(batteryValues.currentA),
+  );
+  if (calculation) lines.push(`Ohm's law: ${calculation}`);
 
+  lines.push("Components:");
+  for (const values of point.parts) {
+    const node = spec.nodes.find((item) => item.id === values.id);
+    if (!node) continue;
+    const props = (node.props ?? {}) as Record<string, unknown>;
+    const details: string[] = [];
+    if (node.type === "battery" && Number(props.internal_resistance_ohm ?? 0) > 0) {
+      const source = Number(props.voltage_v);
+      if (Number.isFinite(source)) details.push(`ideal source ${measurementText(source, "V")}`);
+    }
+    if (values.voltageV !== undefined) {
+      const label = node.type === "battery" ? "terminal" : "voltage";
+      details.push(`${label} ${measurementText(values.voltageV, "V")}`);
+    }
+    if (values.currentA !== undefined) {
+      const current = node.type === "battery" ? Math.abs(values.currentA) : values.currentA;
+      details.push(`${node.type === "battery" ? "supplies" : "current"} ${measurementText(current, "A")}`);
+    }
+    if (values.voltageV !== undefined && values.currentA !== undefined) {
+      details.push(`power ${measurementText(Math.abs(values.voltageV * values.currentA), "W")}`);
+    }
+    if (node.type === "resistor" && values.voltageV !== undefined && values.currentA !== undefined) {
+      const rating = powerRatingText(
+        Math.abs(values.voltageV * values.currentA),
+        Number.isFinite(Number(props.power_w)) ? Number(props.power_w) : undefined,
+      );
+      if (rating) details.push(`rating use ${rating}`);
+    }
+    const ports = catalog.find((part) => part.kind === node.type)?.ports ?? [];
+    const pins = pinPotentials(spec, node.id, ports, point.wireVoltages)
+      .map((pin) => (typeof pin.voltage === "number" ? `${pin.port} ${measurementText(pin.voltage, "V")}` : ""))
+      .filter(Boolean)
+      .join(", ");
+    if (pins) details.push(`pins ${pins}`);
+    if (details.length) lines.push(`- ${node.id} ${node.type}: ${details.join("; ")}`);
+  }
 
-
-
+  const wires = (spec.edges ?? [])
+    .map((edge, index) => {
+      const voltage = point.wireVoltages[index];
+      return typeof voltage === "number" ? `- ${edge.from} ↔ ${edge.to}: ${measurementText(voltage, "V")}` : "";
+    })
+    .filter(Boolean);
+  if (wires.length) lines.push("Wire potentials:", ...wires);
+  return lines.join("\n");
+}
 
 export function outwardTextPlacement(
   point: [number, number],

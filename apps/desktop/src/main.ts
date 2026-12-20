@@ -23,6 +23,7 @@ import {
 import {
   adjacentNodeId,
   adjacentWireIndex,
+  circuitSummaryText,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -934,6 +935,7 @@ function circuitOperatingSection(): string {
           <dt>Absorbed</dt><dd>${measurementText(latestOperatingPoint.absorbedPowerW, "W")}</dd>
         </dl>
         ${calculation ? `<p class="circuit-formula">${escapeHtml(calculation)}</p>` : ""}
+        <div class="inspector-actions"><button data-action="copy-summary" type="button">Copy summary</button></div>
         <p class="muted-text">Ideal linear steady state; equivalent load excludes battery internal resistance</p>
       </section>`;
   }
@@ -1424,18 +1426,33 @@ async function saveDocumentFile(saveAs = false) {
   }
 }
 
-async function copyJson() {
+async function copyText(text: string) {
   try {
-    await navigator.clipboard.writeText(editor.value);
-    copyButton.textContent = "Copied";
+    await navigator.clipboard.writeText(text);
   } catch {
-    editor.select();
+    const scratch = document.createElement("textarea");
+    scratch.value = text;
+    scratch.style.position = "fixed";
+    scratch.style.opacity = "0";
+    document.body.appendChild(scratch);
+    scratch.select();
     document.execCommand("copy");
-    copyButton.textContent = "Copied";
+    scratch.remove();
   }
+}
+
+async function copyJson() {
+  await copyText(editor.value);
+  copyButton.textContent = "Copied";
   window.setTimeout(() => {
     copyButton.textContent = "Copy JSON";
   }, 1200);
+}
+
+async function copyCircuitSummary() {
+  if (!latestSpec || !latestOperatingPoint) return;
+  await copyText(circuitSummaryText(latestSpec, latestOperatingPoint, catalog));
+  showToast("Circuit summary copied");
 }
 
 async function boot() {
@@ -1510,6 +1527,10 @@ inspector.addEventListener("click", (event) => {
   const choice = target?.closest<HTMLElement>("[data-select]");
   if (choice?.dataset.select) {
     selectNode(choice.dataset.select);
+    return;
+  }
+  if (target?.closest("[data-action='copy-summary']")) {
+    void copyCircuitSummary();
     return;
   }
   if (target?.closest("[data-action='use-nominal']")) useNominalReading();

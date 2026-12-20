@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   adjacentNodeId,
   adjacentWireIndex,
+  circuitSummaryText,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -505,6 +506,51 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
 
 
 
+
+
+test("circuitSummaryText describes the solved circuit in plain text", () => {
+  const loaded: DiagramSpec = {
+    domain: "electrical",
+    title: "Loaded battery",
+    nodes: [
+      { id: "B1", type: "battery", props: { voltage_v: 9, internal_resistance_ohm: 50 } },
+      { id: "R1", type: "resistor", props: { resistance_ohm: 450, power_w: 0.25 } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const summary = circuitSummaryText(
+    loaded,
+    {
+      status: "complete",
+      parts: [
+        { id: "B1", voltageV: 8.1, currentA: -0.018 },
+        { id: "R1", voltageV: 8.1, currentA: 0.018 },
+      ],
+      wireVoltages: [8.1, 0],
+      loadResistanceOhm: 450,
+      suppliedPowerW: 0.1458,
+      absorbedPowerW: 0.1458,
+    },
+    catalog,
+  );
+  assert.equal(
+    summary,
+    [
+      "Loaded battery",
+      "Circuit: equivalent load 450 Ω; supplied 146 mW; absorbed 146 mW",
+      "Ohm's law: 8.1 V / 450 Ω = 18 mA",
+      "Components:",
+      "- B1 battery: ideal source 9 V; terminal 8.1 V; supplies 18 mA; power 146 mW; pins positive 8.1 V, negative 0 V",
+      "- R1 resistor: voltage 8.1 V; current 18 mA; power 146 mW; rating use 58% of 250 mW; pins a 8.1 V, b 0 V",
+      "Wire potentials:",
+      "- B1.positive ↔ R1.a: 8.1 V",
+      "- R1.b ↔ B1.negative: 0 V",
+    ].join("\n"),
+  );
+});
 
 test("outwardTextPlacement places pin labels outside a part", () => {
   assert.deepEqual(outwardTextPlacement([0, 5], [0, 0], [20, 10]), { x: -5, y: 8, anchor: "end" });

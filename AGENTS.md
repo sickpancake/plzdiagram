@@ -58,7 +58,8 @@ Built:
   conventional current direction arrows and voltage-colored wires, and can be
   embedded in SVG, PNG and PDF exports. Presentation settings control the document title,
   text size and contrast in the preview and exports. Inserted parts receive sensible editable
-  starting values. A starter series circuit bootstraps new documents. The JSON editor can collapse for a larger canvas, and clicking a preview wire reports its exact nominal potential. Common validation findings offer one-click repairs.
+  starting values. A starter series circuit bootstraps new documents. The JSON editor can collapse for a larger canvas, and clicking a preview wire reports its exact nominal potential. Common validation findings offer one-click repairs,
+  and solved circuits can copy a plain-text operating summary.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
 rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,

@@ -50,7 +50,8 @@ and shows nominal DC voltage,
 current, power, pin potentials and resistor rating use when the linear circuit can be
 solved, including a whole-circuit power balance and equivalent load. Optional drawing annotations show those values,
 conventional current direction arrows and voltage-colored wires, and can be embedded in SVG, PNG and PDF
-exports. Clicking a preview wire reports its exact nominal potential, and common validation findings offer one-click repairs. Presentation
+exports. Clicking a preview wire reports its exact nominal potential, common validation findings offer one-click repairs,
+and solved circuits can copy a plain-text operating summary. Presentation
 settings can show the document title, increase text size or use high contrast. It
 inserts parts with sensible editable starting values and supports undo/redo,
 starts a simple editable series circuit, opens spec JSON files in a native picker, tracks unsaved changes, reverts to the
