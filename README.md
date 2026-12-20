@@ -38,14 +38,17 @@ The Rust core can lay out electrical series-parallel circuits, including ladder 
 diagrams and renders SVG through the same Rust code. The desktop app renders
 electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
 component inspector. Diagnostics highlight affected symbols, and clicking one selects
-the component and exact JSON key when one is known. It autosaves the open document, inserts branch parts, batteries
-or ammeters on a chosen series pin, inserts branch parts or voltmeters across a part in
-parallel (with the voltmeter `across` path filled in), taps a chosen pin with a ground
-symbol, duplicates branch parts in parallel, deletes, rotates or replaces parts, renames
-them while updating wire and meter references, edits labels and catalog properties,
-supports undo/redo, opens spec JSON files in a native picker, tracks unsaved
-changes, reverts to the saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or resolved layout JSON to Downloads. Other layouts, additional
-domain rules and freeform visual editing are planned. The geometry files in [tests/contracts](tests/contracts)
+the component and exact JSON key when one is known. It autosaves the open document,
+inserts branch parts, batteries or ammeters on a chosen series pin, inserts branch
+parts or voltmeters across a part in parallel (with the voltmeter `across` path
+filled in), taps a chosen pin with a ground symbol, duplicates branch parts in
+parallel, deletes, rotates or replaces parts, renames them while updating wire and
+meter references, edits labels and catalog properties, and shows nominal DC voltage,
+current and power when the linear circuit can be solved. It supports undo/redo,
+opens spec JSON files in a native picker, tracks unsaved changes, reverts to the
+saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or
+resolved layout JSON to Downloads. Other layouts, additional domain rules and
+freeform visual editing are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture

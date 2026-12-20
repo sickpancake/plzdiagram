@@ -16,6 +16,37 @@ use super::{
 const EPSILON: f64 = 1e-9;
 const TOLERANCE: f64 = 1e-3;
 
+/// Whether a nominal DC operating point could be calculated.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NominalStatus {
+    /// Some values or the supported circuit structure are missing.
+    Incomplete,
+    /// The ideal circuit shorts its battery.
+    Short,
+    /// Voltages and currents were calculated with ideal wires in DC steady state.
+    Complete,
+}
+
+/// Nominal values for one component, signed from its first catalog port to its second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NominalPartValues {
+    /// Index of the component in the input specification.
+    pub index: usize,
+    /// Voltage across the component in volts, when the operating point determines it.
+    pub voltage_v: Option<f64>,
+    /// Current entering the first catalog port in amperes, when determinate.
+    pub current_a: Option<f64>,
+}
+
+/// A nominal textbook DC operating point, not a transient or nonlinear simulation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NominalOperatingPoint {
+    /// Whether the values are complete, unavailable, or represent a short.
+    pub status: NominalStatus,
+    /// Calculated values by input component.
+    pub parts: Vec<NominalPartValues>,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Load {
     Unknown,
@@ -837,6 +868,58 @@ fn check_diode_protection(spec: &DiagramSpec, tree: &Tree, issues: &mut Vec<Issu
             ),
             "Add a resistor in series with it, or use a supply designed for constant-current drive.",
         ));
+    }
+}
+
+/// Calculate the nominal DC operating point exposed to viewers.
+///
+/// The calculation is the same idealized linear steady-state model used by
+/// validation. Unknown nonlinear parts and unsupported topology return
+/// [`NominalStatus::Incomplete`] rather than invented values.
+pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
+    let mut issues = Vec::new();
+    match solve(spec, &mut issues) {
+        OperatingPoint::Incomplete => NominalOperatingPoint {
+            status: NominalStatus::Incomplete,
+            parts: Vec::new(),
+        },
+        OperatingPoint::Short { .. } => NominalOperatingPoint {
+            status: NominalStatus::Short,
+            parts: Vec::new(),
+        },
+        OperatingPoint::Complete { analysis, circuit } => {
+            let parts = spec
+                .nodes
+                .iter()
+                .enumerate()
+                .filter_map(|(index, node)| {
+                    if let Some(state) = analysis.parts.get(&index) {
+                        let sign = if state.entry == 0 { 1.0 } else { -1.0 };
+                        return Some(NominalPartValues {
+                            index,
+                            voltage_v: Some(state.voltage * sign),
+                            current_a: state.current.map(|current| current * sign),
+                        });
+                    }
+                    if node.kind == "voltmeter" {
+                        let positive = analysis.voltages.get(&circuit.net((index, 0))).copied();
+                        let negative = analysis.voltages.get(&circuit.net((index, 1))).copied();
+                        if let (Some(positive), Some(negative)) = (positive, negative) {
+                            return Some(NominalPartValues {
+                                index,
+                                voltage_v: Some(positive - negative),
+                                current_a: None,
+                            });
+                        }
+                    }
+                    None
+                })
+                .collect();
+            NominalOperatingPoint {
+                status: NominalStatus::Complete,
+                parts,
+            }
+        }
     }
 }
 

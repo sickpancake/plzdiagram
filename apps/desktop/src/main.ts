@@ -8,6 +8,7 @@ import {
   listCatalog,
   listExamples,
   openSpecFile,
+  operatingPoint,
   renderSvg,
   resolveLayout,
   saveSpecFile,
@@ -16,12 +17,14 @@ import {
   type CommandError,
   type Example,
   type Issue,
+  type OperatingPointValues,
 } from "./backend";
 import {
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  measurementText,
   parsePropertyInput,
   propertyDisplayName,
   propertyInputValue,
@@ -196,6 +199,7 @@ let catalog: CatalogPart[] = [];
 let examples: Example[] = [];
 let latestSpec: DiagramSpec | undefined;
 let latestLayout: ResolvedLayout | undefined;
+let latestOperatingPoint: OperatingPointValues | undefined;
 let selectedNode: string | undefined;
 let issueNodeIds = new Set<string>();
 let documentPath: string | undefined;
@@ -645,6 +649,50 @@ function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): strin
   return `${fields || "<p class='muted-text'>No typed properties.</p>"}${extraHtml}`;
 }
 
+
+function nominalReading(node: NonNullable<ReturnType<typeof findNode>>): number | undefined {
+  const values = latestOperatingPoint?.parts.find((part) => part.id === node.id);
+  const reading =
+    node.type === "ammeter"
+      ? values?.currentA
+      : node.type === "voltmeter"
+        ? values?.voltageV
+        : undefined;
+  return reading === undefined ? undefined : Number(reading.toPrecision(9));
+}
+
+function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): string {
+  const values = latestOperatingPoint?.parts.find((part) => part.id === node.id);
+  if (!values) return "";
+  const rows: string[] = [];
+  if (values.voltageV !== undefined) {
+    rows.push(`<dt>Voltage</dt><dd>${measurementText(values.voltageV, "V")}</dd>`);
+  }
+  if (values.currentA !== undefined) {
+    rows.push(`<dt>Current</dt><dd>${measurementText(values.currentA, "A")}</dd>`);
+  }
+  if (values.voltageV !== undefined && values.currentA !== undefined) {
+    rows.push(
+      `<dt>Power</dt><dd>${measurementText(Math.abs(values.voltageV * values.currentA), "W")}</dd>`,
+    );
+  }
+  if (rows.length === 0) return "";
+  const reading = nominalReading(node);
+  const readingKey = node.type === "ammeter" ? "reading_a" : node.type === "voltmeter" ? "reading_v" : "";
+  const props = (node.props ?? {}) as Record<string, unknown>;
+  const useReading =
+    reading !== undefined && props[readingKey] !== reading
+      ? `<div class="inspector-actions"><button data-action="use-nominal" type="button">Use nominal reading</button></div>`
+      : "";
+  return `
+    <section>
+      <h2>Nominal DC</h2>
+      <dl class="detail-grid">${rows.join("")}</dl>
+      ${useReading}
+      <p class="muted-text">Ideal linear steady state</p>
+    </section>`;
+}
+
 function renderInspector() {
   updateInsertState();
   if (!selectedNode) {
@@ -735,6 +783,7 @@ function renderInspector() {
       <h2>Properties</h2>
       ${propertiesEditor(node)}
     </section>
+    ${operatingSection(node)}
     ${geometry}
   `;
 }
@@ -750,10 +799,11 @@ async function refresh() {
   updateDocumentState();
   setStatus("Rendering", "working");
 
-  const [validation, svg, layout] = await Promise.allSettled([
+  const [validation, svg, layout, operating] = await Promise.allSettled([
     validateSpec(source),
     renderSvg(source),
     resolveLayout(source),
+    operatingPoint(source),
   ]);
   if (revision !== renderRevision) return;
 
@@ -785,6 +835,7 @@ async function refresh() {
   }
 
   latestLayout = layout.status === "fulfilled" ? layout.value : undefined;
+  latestOperatingPoint = operating.status === "fulfilled" ? operating.value : undefined;
   renderInspector();
 }
 
@@ -846,6 +897,19 @@ function rotateSelectedPart() {
     return;
   }
   replaceDocument(updated);
+}
+
+
+function useNominalReading() {
+  if (!latestSpec || !selectedNode) return;
+  const node = findNode(latestSpec, selectedNode);
+  const reading = node ? nominalReading(node) : undefined;
+  if (!node || reading === undefined) return;
+  const key = node.type === "ammeter" ? "reading_a" : node.type === "voltmeter" ? "reading_v" : "";
+  if (!key) return;
+  const props = { ...((node.props ?? {}) as Record<string, unknown>) };
+  props[key] = reading;
+  replaceDocument(updateNodeDetails(latestSpec, selectedNode, node.label ?? undefined, props));
 }
 
 function deleteSelectedPart() {
@@ -1043,6 +1107,7 @@ insertMode.addEventListener("change", updateInsertState);
 addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
+  if (target?.closest("[data-action='use-nominal']")) useNominalReading();
   if (target?.closest("[data-action='duplicate']")) duplicateSelectedPart();
   if (target?.closest("[data-action='rotate']")) rotateSelectedPart();
   if (target?.closest("[data-action='delete']")) deleteSelectedPart();

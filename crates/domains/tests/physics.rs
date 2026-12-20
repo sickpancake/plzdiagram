@@ -1,4 +1,5 @@
 use plzdiagram_core::DiagramSpec;
+use plzdiagram_domains::electrical::{NominalStatus, nominal_operating_point};
 use plzdiagram_domains::validate;
 
 fn spec(text: &str) -> DiagramSpec {
@@ -9,6 +10,39 @@ fn issue(spec: &DiagramSpec) -> (String, String) {
     let issues = validate(spec);
     assert_eq!(issues.len(), 1, "{issues:?}");
     (issues[0].code.into(), issues[0].path.clone())
+}
+
+#[test]
+fn nominal_operating_point_reports_component_voltage_current_and_meter_voltage() {
+    let spec = spec(include_str!(
+        "../../../examples/electrical/voltage-divider.json"
+    ));
+    let point = nominal_operating_point(&spec);
+    assert_eq!(point.status, NominalStatus::Complete);
+    assert_eq!(point.parts.len(), 3);
+
+    let first = point.parts.iter().find(|part| part.index == 1).unwrap();
+    assert!((first.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+    assert!((first.current_a.unwrap() - 0.003).abs() < 1e-9);
+
+    let second = point.parts.iter().find(|part| part.index == 2).unwrap();
+    assert!((second.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+    assert!((second.current_a.unwrap() - 0.003).abs() < 1e-9);
+
+    let meter = point.parts.iter().find(|part| part.index == 3).unwrap();
+    assert!((meter.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+    assert_eq!(meter.current_a, Some(0.0));
+}
+
+#[test]
+fn nominal_operating_point_is_incomplete_for_nonlinear_unknown_loads() {
+    let spec = spec(include_str!(
+        "../../../examples/electrical/series-loop.json"
+    ));
+    assert_eq!(
+        nominal_operating_point(&spec).status,
+        NominalStatus::Incomplete
+    );
 }
 
 #[test]

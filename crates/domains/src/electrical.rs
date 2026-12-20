@@ -1,6 +1,9 @@
 //! Electrical input checks. Layout is still independent of validation.
 pub mod catalog;
 mod physics;
+pub use physics::{
+    NominalOperatingPoint, NominalPartValues, NominalStatus, nominal_operating_point,
+};
 mod topology;
 pub use catalog::CATALOG;
 use plzdiagram_core::{DiagramSpec, Issue, Node};

@@ -5,6 +5,7 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  measurementText,
   nextNodeId,
   parsePropertyInput,
   propertyDisplayName,
@@ -409,6 +410,14 @@ test("rotatePart swaps both pin connections", () => {
   assert.deepEqual(rotated?.edges, [{ from: "B1.positive", to: "R1.b" }]);
   assert.deepEqual(spec.edges, [{ from: "B1.positive", to: "R1.a" }]);
   assert.equal(rotatePart(spec, "missing", catalog), undefined);
+});
+
+test("measurementText scales electrical units", () => {
+  assert.equal(measurementText(3, "V"), "3 V");
+  assert.equal(measurementText(0.003, "A"), "3 mA");
+  assert.equal(measurementText(0.0000022, "A"), "2.2 µA");
+  assert.equal(measurementText(0.17234, "W"), "172 mW");
+  assert.equal(measurementText(-9, "V"), "-9 V");
 });
 
 test("propertyDisplayName uses words and electrical units", () => {

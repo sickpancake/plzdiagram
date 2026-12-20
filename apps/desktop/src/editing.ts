@@ -47,6 +47,22 @@ export function propertyDisplayName(name: string): string {
   return titleWords(name);
 }
 
+
+export function measurementText(value: number, unit: string): string {
+  const magnitude = Math.abs(value);
+  const [scaled, prefix] =
+    magnitude > 0 && magnitude < 0.001
+      ? [value * 1_000_000, "µ"]
+      : magnitude > 0 && magnitude < 1
+        ? [value * 1_000, "m"]
+        : [value, ""];
+  const digits = Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2;
+  const text = scaled
+    .toFixed(digits)
+    .replace(/\.0+$|(\.\d*?)0+$/, "$1");
+  return `${text} ${prefix}${unit}`;
+}
+
 export function nextNodeId(spec: DiagramSpec, kind: string): string {
   const prefix = PREFIXES[kind] ?? kind.slice(0, 1).toUpperCase();
   const used = new Set(spec.nodes.map((node) => node.id));

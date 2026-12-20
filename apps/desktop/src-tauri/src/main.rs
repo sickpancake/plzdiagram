@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Issue, ResolvedLayout};
+use plzdiagram_domains::electrical::{NominalStatus, nominal_operating_point};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -175,6 +176,47 @@ async fn save_spec_file(
     Ok(Some(path.display().to_string()))
 }
 
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OperatingPartValues {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    voltage_v: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    current_a: Option<f64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OperatingPointValues {
+    status: &'static str,
+    parts: Vec<OperatingPartValues>,
+}
+
+#[tauri::command]
+fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
+    let spec = parse_spec(source)?;
+    let point = nominal_operating_point(&spec);
+    let status = match point.status {
+        NominalStatus::Incomplete => "incomplete",
+        NominalStatus::Short => "short",
+        NominalStatus::Complete => "complete",
+    };
+    let parts = point
+        .parts
+        .iter()
+        .filter_map(|part| {
+            spec.nodes.get(part.index).map(|node| OperatingPartValues {
+                id: node.id.clone(),
+                voltage_v: part.voltage_v,
+                current_a: part.current_a,
+            })
+        })
+        .collect();
+    Ok(OperatingPointValues { status, parts })
+}
+
 #[tauri::command]
 fn export_pdf(app: tauri::AppHandle, source: &str) -> Result<String, CommandError> {
     let layout = resolve_layout(source)?;
@@ -301,6 +343,7 @@ fn main() {
             list_catalog,
             list_examples,
             open_spec_file,
+            operating_point,
             render_svg,
             resolve_layout,
             save_spec_file,
@@ -360,6 +403,20 @@ mod tests {
             .find(|property| property.name == "color")
             .unwrap();
         assert!(color.choices.contains(&"red"));
+    }
+
+
+    #[test]
+    fn operating_point_exposes_nominal_values_by_component_id() {
+        let example = list_examples()
+            .into_iter()
+            .find(|example| example.id == "voltage-divider")
+            .unwrap();
+        let point = operating_point(example.source).unwrap();
+        assert_eq!(point.status, "complete");
+        let resistor = point.parts.iter().find(|part| part.id == "R1").unwrap();
+        assert!((resistor.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+        assert!((resistor.current_a.unwrap() - 0.003).abs() < 1e-9);
     }
 
     #[test]

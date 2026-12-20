@@ -32,6 +32,17 @@ export interface CatalogPart {
   properties: CatalogProperty[];
 }
 
+export interface OperatingPartValues {
+  id: string;
+  voltageV?: number;
+  currentA?: number;
+}
+
+export interface OperatingPointValues {
+  status: "incomplete" | "short" | "complete";
+  parts: OperatingPartValues[];
+}
+
 export interface SpecFile {
   path: string;
   source: string;
@@ -47,6 +58,8 @@ export const exportSvg = (source: string) =>
   invoke<string>("export_svg", { source });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const openSpecFile = () => invoke<SpecFile | null>("open_spec_file");
+export const operatingPoint = (source: string) =>
+  invoke<OperatingPointValues>("operating_point", { source });
 export const listExamples = () => invoke<Example[]>("list_examples");
 export const validateSpec = (source: string) =>
   invoke<Issue[]>("validate_spec", { source });
