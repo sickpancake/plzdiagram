@@ -50,12 +50,12 @@ export interface SpecFile {
 
 export const exportLayout = (source: string) =>
   invoke<string | null>("export_layout", { source });
-export const exportPdf = (source: string) =>
-  invoke<string | null>("export_pdf", { source });
-export const exportPng = (source: string) =>
-  invoke<string | null>("export_png", { source });
-export const exportSvg = (source: string) =>
-  invoke<string | null>("export_svg", { source });
+export const exportPdf = (source: string, measurements: boolean) =>
+  invoke<string | null>("export_pdf", { source, measurements });
+export const exportPng = (source: string, measurements: boolean) =>
+  invoke<string | null>("export_png", { source, measurements });
+export const exportSvg = (source: string, measurements: boolean) =>
+  invoke<string | null>("export_svg", { source, measurements });
 export const listCatalog = () => invoke<CatalogPart[]>("list_catalog");
 export const openSpecFile = () => invoke<SpecFile | null>("open_spec_file");
 export const operatingPoint = (source: string) =>
@@ -63,8 +63,8 @@ export const operatingPoint = (source: string) =>
 export const listExamples = () => invoke<Example[]>("list_examples");
 export const validateSpec = (source: string) =>
   invoke<Issue[]>("validate_spec", { source });
-export const renderSvg = (source: string) =>
-  invoke<string>("render_svg", { source });
+export const renderSvg = (source: string, measurements: boolean) =>
+  invoke<string>("render_svg", { source, measurements });
 export const resolveLayout = (source: string) =>
   invoke<ResolvedLayout>("resolve_layout", { source });
 export const saveSpecFile = (source: string, path?: string) =>

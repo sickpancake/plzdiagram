@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use plzdiagram_core::{DiagramSpec, ExportFormat, Exporter, Issue, ResolvedLayout};
+use plzdiagram_core::{DiagramSpec, ExportFormat, Issue, ResolvedLayout};
 use plzdiagram_domains::electrical::{NominalStatus, nominal_operating_point};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -43,9 +43,9 @@ fn validate_spec(source: &str) -> Result<Vec<Issue>, CommandError> {
 }
 
 #[tauri::command]
-fn render_svg(source: &str) -> Result<String, CommandError> {
+fn render_svg(source: &str, measurements: Option<bool>) -> Result<String, CommandError> {
     let spec = parse_spec(source)?;
-    let bytes = plzdiagram_domains::render_svg(&spec)
+    let bytes = plzdiagram_domains::render_svg_with_options(&spec, measurement_options(measurements))
         .map_err(|issues| CommandError::issues("render", issues))?;
     String::from_utf8(bytes).map_err(|error| CommandError {
         code: "invalid_svg",
@@ -143,11 +143,26 @@ fn write_export(
     Ok(Some(path.display().to_string()))
 }
 
+
+fn measurement_options(measurements: Option<bool>) -> plzdiagram_export::DrawingOptions<'static> {
+    plzdiagram_export::DrawingOptions {
+        show_measurements: measurements.unwrap_or(false),
+        ..Default::default()
+    }
+}
+
 #[tauri::command]
-async fn export_svg(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+async fn export_svg(
+    app: tauri::AppHandle,
+    source: String,
+    measurements: Option<bool>,
+) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
-    let svg = render_svg(&source)?;
-    write_export(&app, &spec, "svg", svg.as_bytes())
+    let layout = resolve_layout(&source)?;
+    let svg = plzdiagram_export::ExportOptions::default()
+        .export_with_options(&layout, ExportFormat::Svg, measurement_options(measurements))
+        .map_err(|error| command_error("export_failed", error.to_string()))?;
+    write_export(&app, &spec, "svg", &svg)
 }
 
 #[tauri::command]
@@ -253,21 +268,29 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
 }
 
 #[tauri::command]
-async fn export_pdf(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+async fn export_pdf(
+    app: tauri::AppHandle,
+    source: String,
+    measurements: Option<bool>,
+) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
     let layout = resolve_layout(&source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
-        .export(&layout, ExportFormat::Pdf)
+        .export_with_options(&layout, ExportFormat::Pdf, measurement_options(measurements))
         .map_err(|error| command_error("export_failed", error.to_string()))?;
     write_export(&app, &spec, "pdf", &bytes)
 }
 
 #[tauri::command]
-async fn export_png(app: tauri::AppHandle, source: String) -> Result<Option<String>, CommandError> {
+async fn export_png(
+    app: tauri::AppHandle,
+    source: String,
+    measurements: Option<bool>,
+) -> Result<Option<String>, CommandError> {
     let spec = parse_spec(&source)?;
     let layout = resolve_layout(&source)?;
     let bytes = plzdiagram_export::ExportOptions::default()
-        .export(&layout, ExportFormat::Png)
+        .export_with_options(&layout, ExportFormat::Png, measurement_options(measurements))
         .map_err(|error| command_error("export_failed", error.to_string()))?;
     write_export(&app, &spec, "png", &bytes)
 }
@@ -394,12 +417,13 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use plzdiagram_core::Exporter;
 
     #[test]
     fn bundled_examples_validate_and_render() {
         for example in list_examples() {
             assert!(validate_spec(example.source).unwrap().is_empty());
-            assert!(render_svg(example.source).unwrap().starts_with("<svg"));
+            assert!(render_svg(example.source, None).unwrap().starts_with("<svg"));
             assert!(resolve_layout(example.source).is_ok());
         }
     }

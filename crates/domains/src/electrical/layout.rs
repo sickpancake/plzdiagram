@@ -127,22 +127,7 @@ pub(super) fn part_label(node: &plzdiagram_core::Node) -> String {
     let id = &node.id;
     let quantity = |key: &str, unit: &str| {
         let value = node.props.get(key)?.as_f64()?;
-        let (scale, prefix) = match value.abs() {
-            0.0 => (1., ""),
-            n if n >= 1e6 => (1e6, "M"),
-            n if n >= 1e3 => (1e3, "k"),
-            n if n >= 1. => (1., ""),
-            n if n >= 1e-3 => (1e-3, "m"),
-            n if n >= 1e-6 => (1e-6, "µ"),
-            n if n >= 1e-9 => (1e-9, "n"),
-            n if n >= 1e-12 => (1e-12, "p"),
-            _ => return Some(format!("{value:e} {unit}")),
-        };
-        let number = format!("{:.6}", value / scale);
-        Some(format!(
-            "{} {prefix}{unit}",
-            number.trim_end_matches('0').trim_end_matches('.')
-        ))
+        Some(super::engineering_text(value, unit))
     };
     let value = node
         .label

@@ -2,12 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   adjacentNodeId,
-  currentArrowEndpoints,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
   insertSeriesPart,
-  measurementSummary,
   measurementText,
   nextNodeId,
   parsePropertyInput,
@@ -434,23 +432,6 @@ test("adjacentNodeId cycles through the component order", () => {
   assert.equal(adjacentNodeId(["B1", "R1", "R2"], "B1", -1), "R2");
   assert.equal(adjacentNodeId([], undefined, 1), undefined);
 });
-
-test("currentArrowEndpoints follow the sign on the first catalog port", () => {
-  assert.deepEqual(currentArrowEndpoints([10, 0], [0, 0], 0.003), [[-14, 0], [-4, 0]]);
-  assert.deepEqual(currentArrowEndpoints([10, 0], [0, 0], -0.003), [[-4, 0], [-14, 0]]);
-  assert.deepEqual(currentArrowEndpoints([0, 10], [0, 0], 0.003), [[0, -14], [0, -4]]);
-  assert.equal(currentArrowEndpoints([10, 0], [0, 0], 0), undefined);
-});
-
-test("measurementSummary annotates parts and incorrect meter readings", () => {
-  assert.equal(measurementSummary("resistor", {}, 3, 0.003), "3 V · 3 mA");
-  assert.equal(measurementSummary("battery", {}, 6, -0.003), "6 V · 3 mA");
-  assert.equal(measurementSummary("voltmeter", { reading_v: 3 }, 3, 0), "");
-  assert.equal(measurementSummary("voltmeter", { reading_v: 4 }, 3, 0), "nominal 3 V");
-  assert.equal(measurementSummary("ammeter", {}, undefined, 0.003), "nominal 3 mA");
-  assert.equal(measurementSummary("led", {}, undefined, undefined), "");
-});
-
 
 test("steadyStateExplanation describes reactive components in DC steady state", () => {
   assert.match(steadyStateExplanation("capacitor") ?? "", /open circuit/);

@@ -466,7 +466,7 @@ p {
 }
 
 
-.diagram-svg .part .current-flow {
+.diagram-svg .part .measurement-current {
   stroke: #666;
   stroke-width: 1.2;
   pointer-events: none;

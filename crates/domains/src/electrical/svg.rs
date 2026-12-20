@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, fmt::Write};
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
-use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, label_width};
+use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, engineering_text, label_width};
 use crate::svg::{Canvas, num};
 
 type Point = [f64; 2];
@@ -212,6 +212,8 @@ pub struct DrawingOptions<'a> {
     pub high_contrast: bool,
     /// Increase label and footer text by 40 percent.
     pub large_text: bool,
+    /// Draw nominal DC measurements and conventional current direction arrows.
+    pub show_measurements: bool,
 }
 
 /// Render an electrical SVG with optional presentation settings.
@@ -298,18 +300,25 @@ pub fn draw_with_options(
         .map_err(write_error)?;
     }
 
+    let measurements = options.show_measurements.then(|| {
+        super::physics::nominal_operating_point(&layout.spec)
+            .parts
+            .into_iter()
+            .map(|part| (part.index, part))
+            .collect::<BTreeMap<_, _>>()
+    });
     let mut spec_nodes = BTreeMap::new();
-    for node in &layout.spec.nodes {
-        spec_nodes.entry(node.id.as_str()).or_insert(node);
+    for (index, node) in layout.spec.nodes.iter().enumerate() {
+        spec_nodes.entry(node.id.as_str()).or_insert((index, node));
     }
     for (id, placement) in &scene.nodes {
         let node = spec_nodes.get(id.as_str()).copied();
         if node.is_none() {
             check_xml(id, "/geometry/scene/nodes".into())?;
         }
-        let kind = node.map_or("", |node| node.kind.as_str());
+        let kind = node.map_or("", |(_, node)| node.kind.as_str());
         let text = node
-            .map(super::layout::part_label)
+            .map(|(_, node)| super::layout::part_label(node))
             .unwrap_or_else(|| id.clone());
         check_xml(&text, format!("/geometry/scene/nodes/{id}"))?;
         let [id, kind_attr] = [id.as_str(), kind].map(escape);
@@ -318,7 +327,7 @@ pub fn draw_with_options(
             r#"<g class="part" data-node="{id}" data-type="{kind_attr}" {stroke}>"#
         )
         .map_err(write_error)?;
-        for shape in symbol(node, placement, &mut bounds, style) {
+        for shape in symbol(node.map(|(_, node)| node), placement, &mut bounds, style) {
             writeln!(body, "{shape}").map_err(write_error)?;
         }
         if let Some(marks) = polarity(kind, placement, &mut bounds, style) {
@@ -327,6 +336,21 @@ pub fn draw_with_options(
         bounds.add(placement.min);
         bounds.add(placement.max);
         body.push_str(&label(placement, &text, &mut bounds, style));
+        if let (Some(measurements), Some((index, node))) = (measurements.as_ref(), node)
+            && let Some(values) = measurements.get(&index)
+        {
+            body.push_str(&measurement_annotation(
+                node,
+                placement,
+                values.voltage_v,
+                values.current_a,
+                &mut bounds,
+                style,
+            ));
+            if let Some(current) = values.current_a {
+                body.push_str(&current_arrow(node, placement, current, &mut bounds));
+            }
+        }
         body.push_str("</g>\n");
     }
 
@@ -378,6 +402,165 @@ pub fn draw_with_options(
         escape(&description)
     );
     canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
+}
+
+fn close_to_reading(actual: f64, reading: f64) -> bool {
+    (actual - reading).abs() <= 1e-9 * actual.abs().max(1.0)
+}
+
+fn measurement_summary(
+    node: &plzdiagram_core::Node,
+    voltage_v: Option<f64>,
+    current_a: Option<f64>,
+) -> String {
+    let kind = node.kind.as_str();
+    if kind == "battery" {
+        return [
+            voltage_v.map(|v| engineering_text(v, "V")),
+            current_a.map(|a| engineering_text(a.abs(), "A")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
+    }
+    let meter_reading = match kind {
+        "ammeter" => current_a,
+        "voltmeter" => voltage_v,
+        _ => None,
+    };
+    if let Some(nominal) = meter_reading {
+        let key = if kind == "ammeter" {
+            "reading_a"
+        } else {
+            "reading_v"
+        };
+        if node
+            .props
+            .get(key)
+            .and_then(|reading| reading.as_f64())
+            .is_some_and(|reading| close_to_reading(nominal, reading))
+        {
+            return String::new();
+        }
+        let unit = if kind == "ammeter" { "A" } else { "V" };
+        return format!("nominal {}", engineering_text(nominal, unit));
+    }
+    if matches!(kind, "ammeter" | "voltmeter") {
+        return String::new();
+    }
+    [
+        voltage_v.map(|v| engineering_text(v, "V")),
+        current_a.map(|a| engineering_text(a, "A")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
+}
+
+fn measurement_annotation(
+    node: &plzdiagram_core::Node,
+    placement: &Placement<Point>,
+    voltage_v: Option<f64>,
+    current_a: Option<f64>,
+    bounds: &mut Bounds,
+    style: Style,
+) -> String {
+    let text = measurement_summary(node, voltage_v, current_a);
+    if text.is_empty() {
+        return String::new();
+    }
+    let font = style.label * 0.8;
+    let [[x0, y0], [x1, y1]] = [placement.min, placement.max];
+    let horizontal = x1 - x0 >= y1 - y0;
+    let (anchor, x, y) = if horizontal {
+        (
+            "middle",
+            (x0 + x1) / 2.0,
+            y0 - GAP - style.label / 2.0 - font - 3.0,
+        )
+    } else {
+        ("start", x1 + GAP, (y0 + y1) / 2.0 + font + 3.0)
+    };
+    let width = label_width(&text) * font / LABEL_FONT;
+    let left = if horizontal { x - width / 2.0 } else { x };
+    bounds.add([left, y - font / 2.0]);
+    bounds.add([left + width, y + font / 2.0]);
+    format!(
+        r#"<text class="measurement" x="{}" y="{}" text-anchor="{anchor}" dominant-baseline="middle" font-family="sans-serif" font-size="{}" fill="currentColor" opacity="0.72" stroke="none">{}</text>\n"#,
+        num(x),
+        num(y),
+        num(font),
+        escape(&text)
+    )
+}
+
+fn current_arrow(
+    node: &plzdiagram_core::Node,
+    placement: &Placement<Point>,
+    current_a: f64,
+    bounds: &mut Bounds,
+) -> String {
+    if !current_a.is_finite() || current_a.abs() < 1e-12 {
+        return String::new();
+    }
+    let Some(part) = CATALOG.iter().find(|part| part.kind == node.kind) else {
+        return String::new();
+    };
+    if part.ports.len() != 2 {
+        return String::new();
+    }
+    let Some(port) = placement.ports.get(&part.ports[0]).copied() else {
+        return String::new();
+    };
+    let center = [
+        (placement.min[0] + placement.max[0]) / 2.0,
+        (placement.min[1] + placement.max[1]) / 2.0,
+    ];
+    let inward = [center[0] - port[0], center[1] - port[1]];
+    let length = inward[0].hypot(inward[1]);
+    if length == 0.0 {
+        return String::new();
+    }
+    let outward = [-inward[0] / length, -inward[1] / length];
+    let near = [port[0] + outward[0] * 4.0, port[1] + outward[1] * 4.0];
+    let far = [port[0] + outward[0] * 14.0, port[1] + outward[1] * 14.0];
+    let (start, end) = if current_a > 0.0 {
+        (far, near)
+    } else {
+        (near, far)
+    };
+    for point in [start, end] {
+        bounds.add(point);
+    }
+    let direction = [end[0] - start[0], end[1] - start[1]];
+    let shaft = direction[0].hypot(direction[1]);
+    if shaft == 0.0 {
+        return String::new();
+    }
+    let unit = [direction[0] / shaft, direction[1] / shaft];
+    let across = [-unit[1], unit[0]];
+    let base = [end[0] - unit[0] * 4.0, end[1] - unit[1] * 4.0];
+    let wing = 2.5;
+    let a = [base[0] + across[0] * wing, base[1] + across[1] * wing];
+    let b = [base[0] - across[0] * wing, base[1] - across[1] * wing];
+    for point in [a, b] {
+        bounds.add(point);
+    }
+    format!(
+        r#"<line class="measurement-current" x1="{}" y1="{}" x2="{}" y2="{}"/><path class="measurement-current" d="M{} {}L{} {}L{} {}Z" fill="currentColor" stroke="none"/>\n"#,
+        num(start[0]),
+        num(start[1]),
+        num(end[0]),
+        num(end[1]),
+        num(end[0]),
+        num(end[1]),
+        num(a[0]),
+        num(a[1]),
+        num(b[0]),
+        num(b[1]),
+    )
 }
 
 /// Text above horizontal parts and right of upright ones. Its estimated size grows the view.

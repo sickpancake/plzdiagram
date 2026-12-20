@@ -318,6 +318,57 @@ fn captions_are_optional_escaped_and_inside_the_canvas() {
 }
 
 #[test]
+fn nominal_measurements_and_current_arrows_are_optional() {
+    use plzdiagram_domains::{
+        electrical::svg::{DrawingOptions, draw_with_options},
+        svg::Canvas,
+    };
+    let json = include_str!("../../../examples/electrical/voltage-divider.json");
+    let resolved = layout(&serde_json::from_str(json).unwrap()).unwrap();
+    let render = |options| {
+        String::from_utf8(
+            draw_with_options(&resolved, &Canvas::default(), 0., options)
+                .unwrap()
+                .into_bytes(),
+        )
+        .unwrap()
+    };
+    let bare = render(DrawingOptions::default());
+    assert!(!bare.contains("measurement-current"));
+    assert!(!bare.contains("3 V · 3 mA"));
+
+    let image = render(DrawingOptions {
+        show_measurements: true,
+        ..Default::default()
+    });
+    assert_eq!(image.matches(r#"class="measurement""#).count(), 3);
+    assert!(image.contains("6 V · 3 mA"));
+    assert_eq!(image.matches("3 V · 3 mA").count(), 2);
+    assert!(!image.contains("nominal 3 V"));
+    assert_eq!(image.matches("measurement-current").count(), 6);
+
+    let mut incorrect = layout(&serde_json::from_str(json).unwrap()).unwrap();
+    incorrect.spec.nodes[3]
+        .props
+        .insert("reading_v".into(), serde_json::json!(2));
+    let corrected = String::from_utf8(
+        draw_with_options(
+            &incorrect,
+            &Canvas::default(),
+            0.,
+            DrawingOptions {
+                show_measurements: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .into_bytes(),
+    )
+    .unwrap();
+    assert!(corrected.contains("nominal 3 V"));
+}
+
+#[test]
 fn accessible_text_follows_the_circuit_and_escapes_titles() {
     let mut scene = example();
     let expected = svg(&scene);

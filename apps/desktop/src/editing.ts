@@ -448,51 +448,6 @@ export function renameNode(
 
 
 
-export function currentArrowEndpoints(
-  center: [number, number],
-  port: [number, number],
-  currentA: number,
-): [[number, number], [number, number]] | undefined {
-  if (!Number.isFinite(currentA) || Math.abs(currentA) < 1e-12) return undefined;
-  const inwardX = center[0] - port[0];
-  const inwardY = center[1] - port[1];
-  const length = Math.hypot(inwardX, inwardY);
-  if (length === 0) return undefined;
-  const outwardX = -inwardX / length;
-  const outwardY = -inwardY / length;
-  const near: [number, number] = [port[0] + outwardX * 4, port[1] + outwardY * 4];
-  const far: [number, number] = [port[0] + outwardX * 14, port[1] + outwardY * 14];
-  return currentA > 0 ? [far, near] : [near, far];
-}
-
-export function measurementSummary(
-  type: string,
-  props: Record<string, unknown> | undefined,
-  voltageV: number | undefined,
-  currentA: number | undefined,
-): string {
-  if (type === "battery") {
-    const values: string[] = [];
-    if (voltageV !== undefined) values.push(measurementText(voltageV, "V"));
-    if (currentA !== undefined) values.push(measurementText(Math.abs(currentA), "A"));
-    return values.join(" · ");
-  }
-  const meterReading =
-    type === "ammeter" ? currentA : type === "voltmeter" ? voltageV : undefined;
-  if (meterReading !== undefined) {
-    const nominal = Number(meterReading.toPrecision(9));
-    const key = type === "ammeter" ? "reading_a" : "reading_v";
-    if (props?.[key] === nominal) return "";
-    const unit = type === "ammeter" ? "A" : "V";
-    return `nominal ${measurementText(nominal, unit)}`;
-  }
-  if (type === "ammeter" || type === "voltmeter") return "";
-  const values: string[] = [];
-  if (voltageV !== undefined) values.push(measurementText(voltageV, "V"));
-  if (currentA !== undefined) values.push(measurementText(currentA, "A"));
-  return values.join(" · ");
-}
-
 export function updateSpecTitle(source: DiagramSpec, title: string): DiagramSpec {
   const spec = copySpec(source);
   const trimmed = title.trim();

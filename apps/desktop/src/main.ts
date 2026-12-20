@@ -25,8 +25,6 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
-  currentArrowEndpoints,
-  measurementSummary,
   measurementText,
   parsePropertyInput,
   propertyDisplayName,
@@ -446,95 +444,6 @@ function addHitTargets(svg: SVGSVGElement) {
 }
 
 
-function ensureCurrentMarker(svg: SVGSVGElement) {
-  let defs = svg.querySelector("defs");
-  if (!defs) {
-    defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-    svg.prepend(defs);
-  }
-  if (defs.querySelector("#current-arrow")) return;
-  const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
-  marker.setAttribute("id", "current-arrow");
-  marker.setAttribute("viewBox", "0 0 6 6");
-  marker.setAttribute("refX", "5");
-  marker.setAttribute("refY", "3");
-  marker.setAttribute("markerWidth", "5");
-  marker.setAttribute("markerHeight", "5");
-  marker.setAttribute("orient", "auto");
-  const head = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  head.setAttribute("d", "M0,0 L6,3 L0,6 Z");
-  head.setAttribute("fill", "#666");
-  marker.append(head);
-  defs.append(marker);
-}
-
-function annotateCurrentFlow(
-  part: SVGGElement,
-  definition: CatalogPart,
-  placement: { min: [number, number]; max: [number, number]; ports: Record<string, [number, number]> },
-  currentA: number,
-) {
-  const firstPort = definition.ports[0];
-  const port = firstPort ? placement.ports[firstPort] : undefined;
-  if (!port) return;
-  const center: [number, number] = [
-    (placement.min[0] + placement.max[0]) / 2,
-    (placement.min[1] + placement.max[1]) / 2,
-  ];
-  const endpoints = currentArrowEndpoints(center, port, currentA);
-  if (!endpoints) return;
-  const [[x1, y1], [x2, y2]] = endpoints;
-  const arrow = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  arrow.setAttribute("x1", String(x1));
-  arrow.setAttribute("y1", String(y1));
-  arrow.setAttribute("x2", String(x2));
-  arrow.setAttribute("y2", String(y2));
-  arrow.setAttribute("marker-end", "url(#current-arrow)");
-  arrow.classList.add("current-flow");
-  part.append(arrow);
-}
-
-function annotateMeasurements(svg: SVGSVGElement) {
-  if (!showMeasurements || latestLayout?.geometry.dimension !== "2d") return;
-  const scene = latestLayout.geometry.scene;
-  ensureCurrentMarker(svg);
-  for (const part of svg.querySelectorAll<SVGGElement>(".part[data-node]")) {
-    const id = part.dataset.node;
-    const node = id && latestSpec ? findNode(latestSpec, id) : undefined;
-    const values = latestOperatingPoint?.parts.find((item) => item.id === id);
-    const placement = id ? scene.nodes[id] : undefined;
-    if (!id || !node || !values || !placement) continue;
-    const definition = catalog.find((item) => item.kind === node.type);
-    if (definition?.ports.length === 2 && values.currentA !== undefined) {
-      annotateCurrentFlow(part, definition, placement, values.currentA);
-    }
-    const text = measurementSummary(
-      node.type,
-      (node.props ?? {}) as Record<string, unknown>,
-      values.voltageV,
-      values.currentA,
-    );
-    if (!text) continue;
-    const labels = part.querySelectorAll<SVGTextElement>(":scope > text");
-    const label = labels[labels.length - 1];
-    if (!label) continue;
-    const horizontal = placement.max[0] - placement.min[0] >= placement.max[1] - placement.min[1];
-    const annotation = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    annotation.setAttribute("x", label.getAttribute("x") ?? "0");
-    const labelY = Number(label.getAttribute("y")) || 0;
-    annotation.setAttribute("y", String(labelY + (horizontal ? -11 : 11)));
-    annotation.setAttribute("text-anchor", label.getAttribute("text-anchor") ?? "middle");
-    annotation.setAttribute("dominant-baseline", "middle");
-    annotation.setAttribute("font-family", "sans-serif");
-    annotation.setAttribute("font-size", "8");
-    annotation.setAttribute("fill", "#555");
-    annotation.setAttribute("stroke", "none");
-    annotation.classList.add("measurement");
-    annotation.textContent = text;
-    part.append(annotation);
-  }
-}
-
 function updateMeasurementsButton() {
   measurementsButton.setAttribute("aria-pressed", String(showMeasurements));
   measurementsButton.classList.toggle("active", showMeasurements);
@@ -548,9 +457,7 @@ function setMeasurementsVisible(visible: boolean) {
     // Persistence is optional.
   }
   updateMeasurementsButton();
-  for (const annotation of stage.querySelectorAll(".measurement, .current-flow")) annotation.remove();
-  const svg = currentSvg();
-  if (svg) annotateMeasurements(svg);
+  scheduleRefresh(0);
 }
 
 function showSvg(svgText: string) {
@@ -562,7 +469,6 @@ function showSvg(svgText: string) {
   svg.setAttribute("height", String(box.height));
   svg.classList.add("diagram-svg");
   addHitTargets(svg);
-  annotateMeasurements(svg);
   emptyState.hidden = true;
   viewport.classList.remove("is-empty", "has-error");
   if (autoFit) fitDiagram();
@@ -987,7 +893,7 @@ async function refresh() {
 
   const [validation, svg, layout, operating] = await Promise.allSettled([
     validateSpec(source),
-    renderSvg(source),
+    renderSvg(source, showMeasurements),
     resolveLayout(source),
     operatingPoint(source),
   ]);
@@ -1174,7 +1080,10 @@ async function exportDocument(kind: "svg" | "png" | "pdf" | "layout") {
   const labels = { svg: "SVG", png: "PNG", pdf: "PDF", layout: "Layout JSON" } as const;
   const exporters = { svg: exportSvg, png: exportPng, pdf: exportPdf, layout: exportLayout } as const;
   try {
-    const path = await exporters[kind](editor.value);
+    const path =
+      kind === "layout"
+        ? await exporters[kind](editor.value)
+        : await exporters[kind](editor.value, showMeasurements);
     if (!path) return;
     const filename = path.split(/[\/]/).pop() ?? path;
     showToast(`${labels[kind]} saved as ${filename}`);
