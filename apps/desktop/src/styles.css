@@ -429,6 +429,18 @@ p {
   filter: drop-shadow(0 0 4px rgb(20 116 220 / 70%));
 }
 
+.diagram-svg .part.issue {
+  filter: drop-shadow(0 0 5px rgb(220 119 0 / 85%));
+}
+
+.diagram-svg .part.issue *:not(.hit-target) {
+  stroke: #c86800;
+}
+
+.diagram-svg .part.issue text {
+  fill: #c86800;
+}
+
 .diagram-svg .part.selected {
   filter: drop-shadow(0 0 5px rgb(0 102 255 / 90%));
 }

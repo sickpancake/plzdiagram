@@ -194,6 +194,7 @@ let examples: Example[] = [];
 let latestSpec: DiagramSpec | undefined;
 let latestLayout: ResolvedLayout | undefined;
 let selectedNode: string | undefined;
+let issueNodeIds = new Set<string>();
 let documentPath: string | undefined;
 let savedFileSource: string | undefined;
 let renderTimer: number | undefined;
@@ -463,6 +464,14 @@ function mergeIssues(validation: Issue[], layout: Issue[]): IssueItem[] {
 function issueElements(items: IssueItem[], errors: CommandError[]) {
   issuesElement.replaceChildren();
   issueCount.textContent = String(items.length + errors.length);
+  issueNodeIds = new Set(
+    items
+      .map((item) => item.path.match(/^\/nodes\/(\d+)/)?.[1])
+      .flatMap((index) => {
+        const node = index === undefined ? undefined : latestSpec?.nodes[Number(index)];
+        return node ? [node.id] : [];
+      }),
+  );
 
   for (const error of errors) {
     const card = document.createElement("div");
@@ -521,8 +530,11 @@ function selectNode(id: string | undefined) {
 }
 
 function highlightSelection() {
-  for (const part of stage.querySelectorAll<SVGGElement>(".part.selected")) {
-    part.classList.remove("selected");
+  for (const part of stage.querySelectorAll<SVGGElement>(".part.selected, .part.issue")) {
+    part.classList.remove("selected", "issue");
+  }
+  for (const id of issueNodeIds) {
+    stage.querySelector<SVGGElement>(`.part[data-node="${CSS.escape(id)}"]`)?.classList.add("issue");
   }
   if (!selectedNode) return;
   const selector = `.part[data-node="${CSS.escape(selectedNode)}"]`;
@@ -756,6 +768,7 @@ async function refresh() {
   }
 
   issueElements(mergeIssues(validationIssues, layoutIssues), errors);
+  highlightSelection();
 
   if (svg.status === "fulfilled") {
     showSvg(svg.value);
@@ -1050,7 +1063,8 @@ viewport.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
   const part = target?.closest<SVGGElement>(".part[data-node]");
   const id = part?.dataset.node;
-  selectNode(id === selectedNode ? undefined : id);
+  const currentId = id && latestSpec && findNode(latestSpec, id) ? id : undefined;
+  selectNode(currentId === selectedNode ? undefined : currentId);
 });
 
 let drag: { x: number; y: number; panX: number; panY: number } | undefined;

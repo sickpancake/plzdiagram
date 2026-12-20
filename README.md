@@ -37,8 +37,8 @@ meter wiring and nominal DC circuit checks.
 The Rust core can lay out electrical series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
 diagrams and renders SVG through the same Rust code. The desktop app renders
 electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
-component inspector. Clicking a diagnostic selects the component and exact JSON key when
-one is known. It autosaves the open document, inserts branch parts, batteries
+component inspector. Diagnostics highlight affected symbols, and clicking one selects
+the component and exact JSON key when one is known. It autosaves the open document, inserts branch parts, batteries
 or ammeters on a chosen series pin, inserts branch parts or voltmeters across a part in
 parallel (with the voltmeter `across` path filled in), taps a chosen pin with a ground
 symbol, duplicates branch parts in parallel, deletes, rotates or replaces parts, renames
