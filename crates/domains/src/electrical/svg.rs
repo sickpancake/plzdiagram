@@ -274,6 +274,15 @@ pub fn draw_with_options(
     }
     let canvas = &page;
     let stroke = style.lines();
+    let measurements = options.show_measurements.then(|| {
+        let point = super::physics::nominal_operating_point(&layout.spec);
+        let parts = point
+            .parts
+            .into_iter()
+            .map(|part| (part.index, part))
+            .collect::<BTreeMap<_, _>>();
+        (parts, point.wire_voltages)
+    });
     let mut bounds = Bounds(None);
     let write_error = |_: std::fmt::Error| Issue {
         code: "svg_format_error",
@@ -282,9 +291,26 @@ pub fn draw_with_options(
         hint: "Check the scene coordinates and labels before exporting again.".into(),
     };
     let mut body = format!("<g class=\"wires\" {stroke}>\n");
-    for route in &scene.routes {
+    let highest_potential = measurements
+        .as_ref()
+        .map(|(_, voltages)| {
+            voltages
+                .iter()
+                .flatten()
+                .fold(0.0_f64, |highest, voltage| highest.max(*voltage))
+        })
+        .unwrap_or(0.0);
+    for (index, route) in scene.routes.iter().enumerate() {
         route.iter().for_each(|&point| bounds.add(point));
-        writeln!(body, r#"<polyline points="{}"/>"#, points(route)).map_err(write_error)?;
+        let color = measurements
+            .as_ref()
+            .and_then(|(_, voltages)| voltages.get(index).copied().flatten())
+            .map(|voltage| {
+                let color = potential_color(voltage, highest_potential);
+                format!(r#" stroke="{color}""#)
+            })
+            .unwrap_or_default();
+        writeln!(body, r#"<polyline points="{}"{color}/>"#, points(route)).map_err(write_error)?;
     }
     body.push_str("</g>\n");
 
@@ -300,13 +326,6 @@ pub fn draw_with_options(
         .map_err(write_error)?;
     }
 
-    let measurements = options.show_measurements.then(|| {
-        super::physics::nominal_operating_point(&layout.spec)
-            .parts
-            .into_iter()
-            .map(|part| (part.index, part))
-            .collect::<BTreeMap<_, _>>()
-    });
     let mut spec_nodes = BTreeMap::new();
     for (index, node) in layout.spec.nodes.iter().enumerate() {
         spec_nodes.entry(node.id.as_str()).or_insert((index, node));
@@ -336,7 +355,7 @@ pub fn draw_with_options(
         bounds.add(placement.min);
         bounds.add(placement.max);
         body.push_str(&label(placement, &text, &mut bounds, style));
-        if let (Some(measurements), Some((index, node))) = (measurements.as_ref(), node)
+        if let (Some((measurements, _)), Some((index, node))) = (measurements.as_ref(), node)
             && let Some(values) = measurements.get(&index)
         {
             body.push_str(&measurement_annotation(
@@ -402,6 +421,30 @@ pub fn draw_with_options(
         escape(&description)
     );
     canvas.frame(bounds.0.unwrap_or_default(), &metadata, body, margin)
+}
+
+fn potential_color(voltage: f64, highest: f64) -> String {
+    if voltage <= 1e-9 || highest <= 1e-9 {
+        return "#202020".into();
+    }
+    let ratio = (voltage / highest).clamp(0.0, 1.0);
+    let blend = |a: f64, b: f64, t: f64| (a + (b - a) * t).round() as u8;
+    let (red, green, blue) = if ratio < 0.5 {
+        let t = ratio * 2.0;
+        (
+            blend(32.0, 245.0, t),
+            blend(32.0, 140.0, t),
+            blend(32.0, 0.0, t),
+        )
+    } else {
+        let t = ratio * 2.0 - 1.0;
+        (
+            blend(245.0, 214.0, t),
+            blend(140.0, 39.0, t),
+            blend(0.0, 40.0, t),
+        )
+    };
+    format!("#{red:02x}{green:02x}{blue:02x}")
 }
 
 fn close_to_reading(actual: f64, reading: f64) -> bool {

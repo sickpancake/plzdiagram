@@ -47,6 +47,10 @@ impl Circuit {
     pub(super) fn net(&self, (node, port): Pin) -> usize {
         self.nets[2 * node + port]
     }
+
+    pub(super) fn wire_net(&self, wire: usize) -> usize {
+        self.net(self.wires[wire][0])
+    }
 }
 
 /// A two-terminal block of parts, oriented from its first net to its second.

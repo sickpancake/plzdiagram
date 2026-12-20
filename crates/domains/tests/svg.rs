@@ -346,6 +346,9 @@ fn nominal_measurements_and_current_arrows_are_optional() {
     assert_eq!(image.matches("3 V · 3 mA").count(), 2);
     assert!(!image.contains("nominal 3 V"));
     assert_eq!(image.matches("measurement-current").count(), 6);
+    assert_eq!(image.matches(r##"stroke="#d62728""##).count(), 1);
+    assert_eq!(image.matches(r##"stroke="#f58c00""##).count(), 2);
+    assert_eq!(image.matches(r##"stroke="#202020""##).count(), 2);
 
     let mut incorrect = layout(&serde_json::from_str(json).unwrap()).unwrap();
     incorrect.spec.nodes[3]

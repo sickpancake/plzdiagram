@@ -45,6 +45,8 @@ pub struct NominalOperatingPoint {
     pub status: NominalStatus,
     /// Calculated values by input component.
     pub parts: Vec<NominalPartValues>,
+    /// Potential of each wire's net in volts, aligned with the input edges.
+    pub wire_voltages: Vec<Option<f64>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -893,10 +895,12 @@ pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
         OperatingPoint::Incomplete => NominalOperatingPoint {
             status: NominalStatus::Incomplete,
             parts: Vec::new(),
+            wire_voltages: vec![None; spec.edges.len()],
         },
         OperatingPoint::Short { .. } => NominalOperatingPoint {
             status: NominalStatus::Short,
             parts: Vec::new(),
+            wire_voltages: vec![None; spec.edges.len()],
         },
         OperatingPoint::Complete { analysis, circuit } => {
             let parts = spec
@@ -931,9 +935,13 @@ pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
                     None
                 })
                 .collect();
+            let wire_voltages = (0..spec.edges.len())
+                .map(|wire| analysis.voltages.get(&circuit.wire_net(wire)).copied())
+                .collect();
             NominalOperatingPoint {
                 status: NominalStatus::Complete,
                 parts,
+                wire_voltages,
             }
         }
     }

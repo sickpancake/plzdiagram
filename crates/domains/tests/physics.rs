@@ -36,6 +36,11 @@ fn nominal_operating_point_reports_component_voltage_current_and_meter_voltage()
     let meter = point.parts.iter().find(|part| part.index == 3).unwrap();
     assert!((meter.voltage_v.unwrap() - 3.0).abs() < 1e-9);
     assert_eq!(meter.current_a, Some(0.0));
+
+    assert_eq!(point.wire_voltages.len(), spec.edges.len());
+    for (actual, expected) in point.wire_voltages.iter().zip([6.0, 3.0, 0.0, 3.0, 0.0]) {
+        assert!((actual.unwrap() - expected).abs() < 1e-9);
+    }
 }
 
 #[test]
