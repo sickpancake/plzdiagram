@@ -1165,6 +1165,8 @@ function loadExample(id: string) {
   selectedNode = undefined;
   autoFit = true;
   commitDocument(example.source);
+  // Native selects regain focus after the picker closes.
+  setTimeout(() => exampleSelect.blur());
 }
 
 function replaceDocument(spec: DiagramSpec) {

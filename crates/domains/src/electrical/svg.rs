@@ -546,7 +546,7 @@ fn measurement_annotation(
     bounds.add([left, y - font / 2.0]);
     bounds.add([left + width, y + font / 2.0]);
     format!(
-        r#"<text class="measurement" x="{}" y="{}" text-anchor="{anchor}" dominant-baseline="middle" font-family="sans-serif" font-size="{}" fill="currentColor" opacity="0.72" stroke="none">{}</text>\n"#,
+        r#"<text class="measurement" x="{}" y="{}" text-anchor="{anchor}" dominant-baseline="middle" font-family="sans-serif" font-size="{}" fill="currentColor" opacity="0.72" stroke="none">{}</text>"#,
         num(x),
         num(y),
         num(font),
@@ -607,7 +607,7 @@ fn current_arrow(
         bounds.add(point);
     }
     format!(
-        r#"<line class="measurement-current" x1="{}" y1="{}" x2="{}" y2="{}"/><path class="measurement-current" d="M{} {}L{} {}L{} {}Z" fill="currentColor" stroke="none"/>\n"#,
+        r#"<line class="measurement-current" x1="{}" y1="{}" x2="{}" y2="{}"/><path class="measurement-current" d="M{} {}L{} {}L{} {}Z" fill="currentColor" stroke="none"/>"#,
         num(start[0]),
         num(start[1]),
         num(end[0]),

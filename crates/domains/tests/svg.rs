@@ -350,6 +350,7 @@ fn nominal_measurements_and_current_arrows_are_optional() {
     assert_eq!(image.matches(r##"stroke="#f58c00""##).count(), 2);
     assert_eq!(image.matches(r##"stroke="#202020""##).count(), 2);
     assert!(image.contains("Wire color: 0 V black · 3 V orange · 6 V red"));
+    assert!(!image.contains("\\n"));
 
     let mut incorrect = layout(&serde_json::from_str(json).unwrap()).unwrap();
     incorrect.spec.nodes[3]
