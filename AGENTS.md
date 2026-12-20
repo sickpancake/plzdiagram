@@ -48,8 +48,8 @@ Built:
   examples, JSON editing, diagnostics, pan/zoom, autosave, SVG/PNG/PDF/layout export,
   native spec open/save, pin-targeted series insertion for branch parts, batteries and
   ammeters, parallel insertion for branch parts and voltmeters (including the measured
-  `across` path), deletion/rotation/replacement, undo/redo and a component inspector that
-  edits labels and catalog-backed properties.
+  `across` path), ground taps on a chosen pin, deletion/rotation/replacement, undo/redo
+  and a component inspector that edits labels and catalog-backed properties.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
 rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,

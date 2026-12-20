@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  insertGround,
   insertParallelPart,
   insertSeriesPart,
   nextNodeId,
@@ -32,6 +33,7 @@ const catalog: CatalogPart[] = [
   { kind: "led", ports: ["anode", "cathode"], properties: [] },
   { kind: "ammeter", ports: ["positive", "negative"], properties: [] },
   { kind: "voltmeter", ports: ["positive", "negative"], properties: [] },
+  { kind: "ground", ports: ["gnd"], properties: [] },
 ];
 
 const spec: DiagramSpec = {
@@ -191,6 +193,26 @@ test("insertParallelPart rejects a pin shared by several wires", () => {
   };
   assert.equal(insertParallelPart(parallel, "R1", "led", catalog), undefined);
   assert.notEqual(insertParallelPart(parallel, "D1", "led", catalog), undefined);
+});
+
+test("insertGround taps the chosen pin and removal drops only the ground", () => {
+  const loop: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const grounded = insertGround(loop, "B1", catalog, "negative");
+  assert.equal(grounded?.id, "G1");
+  assert.deepEqual(grounded?.spec.edges?.at(-1), { from: "B1.negative", to: "G1.gnd" });
+
+  const removed = removeSeriesPart(grounded!.spec, "G1", catalog);
+  assert.deepEqual(removed, loop);
 });
 
 test("removeSeriesPart reverses a series insertion", () => {

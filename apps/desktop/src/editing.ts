@@ -127,6 +127,32 @@ export function insertParallelPart(
   return { spec, id };
 }
 
+export function insertGround(
+  source: DiagramSpec,
+  selectedId: string,
+  catalog: CatalogPart[],
+  preferredPort?: string,
+): { spec: DiagramSpec; id: string } | undefined {
+  const selected = source.nodes.find((node) => node.id === selectedId);
+  const selectedPart = catalog.find((part) => part.kind === selected?.type);
+  const groundPart = catalog.find((part) => part.kind === "ground");
+  const port = preferredPort ?? selectedPart?.ports[0];
+  if (!selected || !selectedPart || !port || !selectedPart.ports.includes(port)) {
+    return undefined;
+  }
+  const groundPort = groundPart?.ports[0];
+  if (groundPart?.ports.length !== 1 || !groundPort) return undefined;
+
+  const spec = copySpec(source);
+  const id = nextNodeId(spec, "ground");
+  const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
+  spec.nodes.splice(nodeIndex + 1, 0, { id, type: "ground" });
+  const editEdges = spec.edges ?? [];
+  editEdges.push({ from: `${selectedId}.${port}`, to: `${id}.${groundPort}` });
+  spec.edges = editEdges;
+  return { spec, id };
+}
+
 export function removeSeriesPart(
   source: DiagramSpec,
   id: string,
@@ -134,7 +160,7 @@ export function removeSeriesPart(
 ): DiagramSpec | undefined {
   const node = source.nodes.find((item) => item.id === id);
   const part = catalog.find((item) => item.kind === node?.type);
-  if (!node || part?.ports.length !== 2) return undefined;
+  if (!node || !(part?.ports.length === 1 || part?.ports.length === 2)) return undefined;
 
   const edges = source.edges ?? [];
   const incident = edges
@@ -145,13 +171,14 @@ export function removeSeriesPart(
       return { edge, index, port };
     })
     .filter((item) => item.port);
-  if (incident.length !== 2 || new Set(incident.map((item) => item.port)).size !== 2) {
+  if (
+    incident.length !== part.ports.length ||
+    new Set(incident.map((item) => item.port)).size !== part.ports.length
+  ) {
     return undefined;
   }
 
-  const [first, second] = incident;
-  if (!first?.port || !second?.port) return undefined;
-  const otherEndpoints = [first, second].map(({ edge, port }) => {
+  const otherEndpoints = incident.map(({ edge, port }) => {
     const endpoint = `${id}.${port}`;
     return edge.from === endpoint ? edge.to : edge.from;
   });
@@ -163,10 +190,12 @@ export function removeSeriesPart(
   for (const index of incident.map((item) => item.index).sort((a, b) => b - a)) {
     editEdges.splice(index, 1);
   }
-  const hasWire = (endpoint: string) =>
-    editEdges.some((edge) => edge.from === endpoint || edge.to === endpoint);
-  if (!hasWire(otherEndpoints[0]!) && !hasWire(otherEndpoints[1]!)) {
-    editEdges.push({ from: otherEndpoints[0]!, to: otherEndpoints[1]! });
+  if (otherEndpoints.length === 2) {
+    const hasWire = (endpoint: string) =>
+      editEdges.some((edge) => edge.from === endpoint || edge.to === endpoint);
+    if (!hasWire(otherEndpoints[0]!) && !hasWire(otherEndpoints[1]!)) {
+      editEdges.push({ from: otherEndpoints[0]!, to: otherEndpoints[1]! });
+    }
   }
   spec.edges = editEdges;
   return spec;

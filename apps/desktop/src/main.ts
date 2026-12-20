@@ -18,6 +18,7 @@ import {
   type Issue,
 } from "./backend";
 import {
+  insertGround,
   insertParallelPart,
   insertSeriesPart,
   parsePropertyInput,
@@ -485,8 +486,12 @@ function insertableParts(): CatalogPart[] {
   const kinds =
     insertMode.value === "parallel"
       ? [...BRANCH_KINDS, "voltmeter"]
-      : [...BRANCH_KINDS, "battery", "ammeter"];
-  return catalog.filter((part) => part.ports.length === 2 && kinds.includes(part.kind));
+      : [...BRANCH_KINDS, "battery", "ammeter", "ground"];
+  return catalog.filter(
+    (part) =>
+      kinds.includes(part.kind) &&
+      (part.kind === "ground" ? part.ports.length === 1 : part.ports.length === 2),
+  );
 }
 
 function updateInsertState() {
@@ -641,7 +646,8 @@ function renderInspector() {
             : ""
         }
         ${
-          catalog.find((part) => part.kind === node.type)?.ports.length === 2
+          catalog.find((part) => part.kind === node.type)?.ports.length === 2 ||
+            node.type === "ground"
             ? `<button class="danger-button" data-action="delete" type="button">Delete part</button>`
             : ""
         }
@@ -721,7 +727,9 @@ function insertPart() {
   const result =
     insertMode.value === "parallel"
       ? insertParallelPart(latestSpec, selectedNode, partSelect.value, catalog)
-      : insertSeriesPart(latestSpec, selectedNode, partSelect.value, catalog, insertPin.value);
+      : partSelect.value === "ground"
+        ? insertGround(latestSpec, selectedNode, catalog, insertPin.value)
+        : insertSeriesPart(latestSpec, selectedNode, partSelect.value, catalog, insertPin.value);
   if (!result) {
     setStatus(`Cannot insert ${insertMode.value} here`, "error");
     return;
