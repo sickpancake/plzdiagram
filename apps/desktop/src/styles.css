@@ -284,9 +284,17 @@ p {
 .editor-status {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
   padding: 8px 12px;
   color: var(--muted);
   font-size: 11px;
+}
+
+#document-file {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ok-text {

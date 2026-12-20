@@ -80,17 +80,18 @@ root.innerHTML = `
           <span class="editor-language">JSON</span>
         </div>
         <div class="editor-toolbar" aria-label="Document actions">
-          <button id="open-button" type="button">Open</button>
-          <button id="save-button" type="button">Save</button>
-          <button id="save-as-button" type="button">Save as</button>
-          <button id="undo-button" type="button" disabled>Undo</button>
-          <button id="redo-button" type="button" disabled>Redo</button>
+          <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
+          <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
+          <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
+          <button id="undo-button" type="button" title="Undo (Ctrl/⌘+Z)" disabled>Undo</button>
+          <button id="redo-button" type="button" title="Redo (Ctrl/⌘+Shift+Z or Ctrl+Y)" disabled>Redo</button>
           <button id="format-button" type="button">Format</button>
           <button id="copy-button" type="button">Copy JSON</button>
         </div>
         <textarea id="editor" spellcheck="false" aria-label="Diagram JSON editor"></textarea>
         <div class="editor-status">
           <span id="cursor-position">Ln 1, Col 1</span>
+          <span id="document-file">No linked file</span>
           <span id="document-state">Ready</span>
         </div>
       </section>
@@ -168,6 +169,7 @@ const renderButton = element<HTMLButtonElement>("#render-button");
 const specCounts = element<HTMLElement>("#spec-counts");
 const cursorPosition = element<HTMLElement>("#cursor-position");
 const documentState = element<HTMLElement>("#document-state");
+const documentFile = element<HTMLElement>("#document-file");
 const statusPill = element<HTMLElement>("#status-pill");
 const zoomOut = element<HTMLButtonElement>("#zoom-out");
 const zoomIn = element<HTMLButtonElement>("#zoom-in");
@@ -223,6 +225,8 @@ function setStatus(text: string, tone: "working" | "ok" | "error" | "stale") {
 }
 
 function saveDocument() {
+  documentFile.textContent = documentPath ? pathFilename(documentPath) : "No linked file";
+  documentFile.title = documentPath ?? "Open or save the spec to link a file";
   try {
     localStorage.setItem(DOCUMENT_KEY, editor.value);
     if (documentPath) {
@@ -646,13 +650,13 @@ function renderInspector() {
       <div class="inspector-actions">
         ${
           catalog.find((part) => part.kind === node.type)?.ports.length === 2
-            ? `<button data-action="rotate" type="button">Rotate part</button>`
+            ? `<button data-action="rotate" type="button" title="Rotate the selected part (R)">Rotate part</button>`
             : ""
         }
         ${
           catalog.find((part) => part.kind === node.type)?.ports.length === 2 ||
             node.type === "ground"
-            ? `<button class="danger-button" data-action="delete" type="button">Delete part</button>`
+            ? `<button class="danger-button" data-action="delete" type="button" title="Delete the selected part (Delete)">Delete part</button>`
             : ""
         }
       </div>
@@ -1021,8 +1025,23 @@ window.addEventListener("resize", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+  const editingText =
+    event.target instanceof HTMLElement &&
+    (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable);
   const key = event.key.toLowerCase();
+  if (!editingText && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (key === "delete" || key === "backspace") {
+      event.preventDefault();
+      deleteSelectedPart();
+      return;
+    }
+    if (key === "r") {
+      event.preventDefault();
+      rotateSelectedPart();
+      return;
+    }
+  }
+  if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
   if (key === "s") {
     event.preventDefault();
     void saveDocumentFile(event.shiftKey);
