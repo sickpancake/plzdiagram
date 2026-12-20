@@ -1,0 +1,50 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { ResolvedLayout } from "./generated/layout";
+
+export interface Issue {
+  code: string;
+  path: string;
+  message: string;
+  hint: string;
+}
+
+export interface CommandError {
+  code: string;
+  message: string;
+  issues: Issue[];
+}
+
+export interface Example {
+  id: string;
+  title: string;
+  source: string;
+}
+
+export const listExamples = () => invoke<Example[]>("list_examples");
+export const validateSpec = (source: string) =>
+  invoke<Issue[]>("validate_spec", { source });
+export const renderSvg = (source: string) =>
+  invoke<string>("render_svg", { source });
+export const resolveLayout = (source: string) =>
+  invoke<ResolvedLayout>("resolve_layout", { source });
+
+export function commandError(error: unknown): CommandError {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    const maybe = error as Partial<CommandError>;
+    return {
+      code: typeof maybe.code === "string" ? maybe.code : "command_failed",
+      message: typeof maybe.message === "string" ? maybe.message : String(error),
+      issues: Array.isArray(maybe.issues) ? maybe.issues : [],
+    };
+  }
+  return {
+    code: "command_failed",
+    message: error instanceof Error ? error.message : String(error),
+    issues: [],
+  };
+}

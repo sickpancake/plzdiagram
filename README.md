@@ -34,10 +34,11 @@ and retries outside the project.
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pins, properties,
 meter wiring and nominal DC circuit checks.
-The desktop project builds a minimal window. The Rust core can lay out electrical
-series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
-diagrams and renders SVG through the same Rust code; the desktop app does not render yet. Other layouts, additional domain rules, viewer
-drawing and inspection are planned. The geometry files in [tests/contracts](tests/contracts)
+The Rust core can lay out electrical series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
+diagrams and renders SVG through the same Rust code. The desktop app renders
+electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
+component inspector. Other layouts, additional domain rules, visual editing and
+PNG/PDF export from the desktop are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture
@@ -99,8 +100,7 @@ limits and generated examples.
 For multiple batteries, the first battery in node order anchors the left side.
 Grounding a battery’s negative pin selects it as the reference instead.
 Additional batteries can sit in series or in parallel. Their pin connections
-set their orientation. The validator makes nominal DC steady-state checks when
-enough values are present; it is not a transient or SPICE simulator.
+set their orientation. The renderer does not simulate current or voltage.
 
 ### Python library and CLI
 
@@ -242,8 +242,9 @@ npm test
 npm run tauri -- build --debug --no-bundle -- --locked
 ```
 
-Use `npm run tauri -- dev` for a local development window. The scaffold
-does not select a 2D or 3D rendering library. Future performance checks
+Use `npm run tauri -- dev` for a local development window. The app uses the
+Rust electrical layout and SVG renderer directly; the TypeScript shell handles
+editing, diagnostics, pan/zoom and inspection. Future performance checks
 should measure time to the first usable diagram, memory, and frame times
 during pan, zoom and rotation on each platform.
 

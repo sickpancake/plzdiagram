@@ -1,8 +1,130 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use plzdiagram_core::{DiagramSpec, Issue, ResolvedLayout};
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+struct CommandError {
+    code: &'static str,
+    message: String,
+    issues: Vec<Issue>,
+}
+
+impl CommandError {
+    fn parse(error: serde_json::Error) -> Self {
+        Self {
+            code: "invalid_json",
+            message: format!("The diagram JSON is not a complete spec: {error}."),
+            issues: Vec::new(),
+        }
+    }
+
+    fn issues(action: &str, issues: Vec<Issue>) -> Self {
+        let count = issues.len();
+        Self {
+            code: "diagram_issues",
+            message: format!("Cannot {action}: the diagram has {count} issue(s)."),
+            issues,
+        }
+    }
+}
+
+fn parse_spec(source: &str) -> Result<DiagramSpec, CommandError> {
+    serde_json::from_str(source).map_err(CommandError::parse)
+}
+
+#[tauri::command]
+fn validate_spec(source: &str) -> Result<Vec<Issue>, CommandError> {
+    let spec = parse_spec(source)?;
+    Ok(plzdiagram_domains::validate(&spec))
+}
+
+#[tauri::command]
+fn render_svg(source: &str) -> Result<String, CommandError> {
+    let spec = parse_spec(source)?;
+    let bytes = plzdiagram_domains::render_svg(&spec)
+        .map_err(|issues| CommandError::issues("render", issues))?;
+    String::from_utf8(bytes).map_err(|error| CommandError {
+        code: "invalid_svg",
+        message: format!("The renderer produced invalid UTF-8: {error}."),
+        issues: Vec::new(),
+    })
+}
+
+#[tauri::command]
+fn resolve_layout(source: &str) -> Result<ResolvedLayout, CommandError> {
+    let spec = parse_spec(source)?;
+    plzdiagram_domains::electrical::layout::layout(&spec)
+        .map_err(|issues| CommandError::issues("resolve the layout", issues))
+}
+
+#[derive(Serialize)]
+struct Example {
+    id: &'static str,
+    title: &'static str,
+    source: &'static str,
+}
+
+#[tauri::command]
+fn list_examples() -> Vec<Example> {
+    vec![
+        Example {
+            id: "series-loop",
+            title: "Series LED",
+            source: include_str!("../../../../examples/electrical/series-loop.json"),
+        },
+        Example {
+            id: "parallel",
+            title: "Parallel LEDs",
+            source: include_str!("../../../../examples/electrical/parallel.json"),
+        },
+        Example {
+            id: "voltage-divider",
+            title: "Voltage divider",
+            source: include_str!("../../../../examples/electrical/voltage-divider.json"),
+        },
+        Example {
+            id: "rc",
+            title: "RC charging",
+            source: include_str!("../../../../examples/electrical/rc.json"),
+        },
+        Example {
+            id: "meters",
+            title: "Ammeter and voltmeter",
+            source: include_str!("../../../../examples/electrical/meters.json"),
+        },
+    ]
+}
+
 fn main() {
     tauri::Builder::default()
-        .manage(plzdiagram_domains::BUILTINS)
+        .invoke_handler(tauri::generate_handler![
+            list_examples,
+            render_svg,
+            resolve_layout,
+            validate_spec
+        ])
         .run(tauri::generate_context!())
         .expect("could not start plzdiagram");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_examples_validate_and_render() {
+        for example in list_examples() {
+            assert!(validate_spec(example.source).unwrap().is_empty());
+            assert!(render_svg(example.source).unwrap().starts_with("<svg"));
+            assert!(resolve_layout(example.source).is_ok());
+        }
+    }
+
+    #[test]
+    fn malformed_json_is_a_readable_command_error() {
+        let error = validate_spec("{").unwrap_err();
+        assert_eq!(error.code, "invalid_json");
+        assert!(error.message.contains("line"));
+    }
 }

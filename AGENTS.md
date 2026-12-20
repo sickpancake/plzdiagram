@@ -33,7 +33,7 @@ Built:
   a different negative terminal is grounded. Other batteries keep their pin
   orientation as two-pin elements. Ground taps share the return rail.
   The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
-  The desktop app and `Builtin::engine` are still pending.
+  `Builtin::engine` is still pending.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
   Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
   formats share `electrical::svg`. Keep the default SVG byte-stable against
@@ -44,10 +44,11 @@ Built:
   JSON, stdin or named diagrams in the current directory's `.plz/diagrams.db`.
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
-- Tauri 2 desktop app that opens a minimal window.
+- Tauri 2 desktop app that renders electrical circuits through the Rust core, with
+  examples, JSON editing, diagnostics, pan/zoom and a read-only component inspector.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
-rules, drawing in the viewer, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
+rules, visual editing in the viewer, desktop PNG/PDF export, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader and MCP placeholder were

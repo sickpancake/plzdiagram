@@ -1,2 +1,562 @@
+import "./styles.css";
+import {
+  commandError,
+  listExamples,
+  renderSvg,
+  resolveLayout,
+  validateSpec,
+  type CommandError,
+  type Example,
+  type Issue,
+} from "./backend";
+import type { ResolvedLayout } from "./generated/layout";
+import type { DiagramSpec } from "./generated/spec";
+import { counts, displayJson, findNode, formatSpec, parseSpec } from "./spec";
+
+type IssueItem = Issue & { source: "validation" | "layout" };
+
 const root = document.querySelector<HTMLElement>("#app");
-if (root) root.textContent = "plzdiagram";
+if (!root) throw new Error("missing #app");
+
+root.innerHTML = `
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand" aria-label="plzdiagram">
+        <span class="brand-mark">plz</span>
+        <div>
+          <strong>plzdiagram</strong>
+          <span>Electrical studio</span>
+        </div>
+      </div>
+      <label class="example-picker">
+        <span>Example</span>
+        <select id="example-select" aria-label="Load example"></select>
+      </label>
+      <div class="top-actions">
+        <button id="format-button" type="button">Format</button>
+        <button id="copy-button" type="button">Copy JSON</button>
+        <button id="render-button" class="primary" type="button">Render</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="editor-panel" aria-labelledby="editor-heading">
+        <div class="panel-heading">
+          <div>
+            <h1 id="editor-heading">Specification</h1>
+            <p id="spec-counts">No valid spec</p>
+          </div>
+          <span class="editor-language">JSON</span>
+        </div>
+        <textarea id="editor" spellcheck="false" aria-label="Diagram JSON editor"></textarea>
+        <div class="editor-status">
+          <span id="cursor-position">Ln 1, Col 1</span>
+          <span id="document-state">Ready</span>
+        </div>
+      </section>
+
+      <section class="preview-panel" aria-labelledby="preview-heading">
+        <div class="preview-toolbar">
+          <div>
+            <h1 id="preview-heading">Circuit preview</h1>
+            <p id="preview-subtitle">Rendered by the Rust layout engine</p>
+          </div>
+          <div class="preview-actions">
+            <span id="status-pill" class="status-pill">Starting</span>
+            <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <span id="zoom-label" class="zoom-label">100%</span>
+            <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            <button id="fit-button" type="button">Fit</button>
+          </div>
+        </div>
+        <div id="viewport" class="viewport" aria-label="Interactive circuit canvas">
+          <div id="stage" class="stage"></div>
+          <div id="empty-state" class="empty-state">
+            <strong>No drawing yet</strong>
+            <span>Fix the issues or render a valid circuit.</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="issues-card" aria-labelledby="issues-heading">
+          <div class="side-heading">
+            <h1 id="issues-heading">Issues</h1>
+            <span id="issue-count" class="count-badge">0</span>
+          </div>
+          <div id="issues" class="issues-list"></div>
+        </section>
+        <section class="inspector-card" aria-labelledby="inspector-heading">
+          <div class="side-heading">
+            <h1 id="inspector-heading">Inspector</h1>
+          </div>
+          <div id="inspector" class="inspector-content"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+`;
+
+function element<T extends HTMLElement>(selector: string): T {
+  const found = document.querySelector<T>(selector);
+  if (!found) throw new Error(`missing ${selector}`);
+  return found;
+}
+
+const editor = element<HTMLTextAreaElement>("#editor");
+const exampleSelect = element<HTMLSelectElement>("#example-select");
+const formatButton = element<HTMLButtonElement>("#format-button");
+const copyButton = element<HTMLButtonElement>("#copy-button");
+const renderButton = element<HTMLButtonElement>("#render-button");
+const specCounts = element<HTMLElement>("#spec-counts");
+const cursorPosition = element<HTMLElement>("#cursor-position");
+const documentState = element<HTMLElement>("#document-state");
+const statusPill = element<HTMLElement>("#status-pill");
+const zoomOut = element<HTMLButtonElement>("#zoom-out");
+const zoomIn = element<HTMLButtonElement>("#zoom-in");
+const zoomLabel = element<HTMLElement>("#zoom-label");
+const fitButton = element<HTMLButtonElement>("#fit-button");
+const viewport = element<HTMLElement>("#viewport");
+const stage = element<HTMLElement>("#stage");
+const emptyState = element<HTMLElement>("#empty-state");
+const issueCount = element<HTMLElement>("#issue-count");
+const issuesElement = element<HTMLElement>("#issues");
+const inspector = element<HTMLElement>("#inspector");
+
+let examples: Example[] = [];
+let latestSpec: DiagramSpec | undefined;
+let latestLayout: ResolvedLayout | undefined;
+let selectedNode: string | undefined;
+let renderTimer: number | undefined;
+let renderRevision = 0;
+let zoom = 1;
+let panX = 0;
+let panY = 0;
+let autoFit = true;
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"]/g, (character) => {
+    switch (character) {
+      case "&":
+        return "&amp;";
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      default:
+        return "&quot;";
+    }
+  });
+}
+
+function setStatus(text: string, tone: "working" | "ok" | "error" | "stale") {
+  statusPill.textContent = text;
+  statusPill.className = `status-pill ${tone}`;
+}
+
+function updateDocumentState() {
+  latestSpec = parseSpec(editor.value);
+  specCounts.textContent = counts(latestSpec);
+  documentState.textContent = latestSpec ? "Valid JSON" : "Invalid JSON";
+  documentState.className = latestSpec ? "ok-text" : "error-text";
+}
+
+function updateCursor() {
+  const before = editor.value.slice(0, editor.selectionStart);
+  const lines = before.split("\n");
+  cursorPosition.textContent = `Ln ${lines.length}, Col ${lines.at(-1)!.length + 1}`;
+}
+
+function applyTransform() {
+  stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+}
+
+function currentSvg(): SVGSVGElement | undefined {
+  return stage.querySelector<SVGSVGElement>("svg") ?? undefined;
+}
+
+function fitDiagram() {
+  const svg = currentSvg();
+  if (!svg) return;
+  const box = svg.viewBox.baseVal;
+  const rect = viewport.getBoundingClientRect();
+  const nextZoom = Math.min(
+    (rect.width - 48) / Math.max(box.width, 1),
+    (rect.height - 48) / Math.max(box.height, 1),
+    3,
+  );
+  zoom = Math.max(0.1, nextZoom);
+  panX = (rect.width - box.width * zoom) / 2;
+  panY = (rect.height - box.height * zoom) / 2;
+  autoFit = true;
+  applyTransform();
+}
+
+function zoomAt(centerX: number, centerY: number, factor: number) {
+  const nextZoom = Math.min(8, Math.max(0.1, zoom * factor));
+  if (nextZoom === zoom) return;
+  const worldX = (centerX - panX) / zoom;
+  const worldY = (centerY - panY) / zoom;
+  zoom = nextZoom;
+  panX = centerX - worldX * zoom;
+  panY = centerY - worldY * zoom;
+  autoFit = false;
+  applyTransform();
+}
+
+function zoomButton(factor: number) {
+  const rect = viewport.getBoundingClientRect();
+  zoomAt(rect.width / 2, rect.height / 2, factor);
+}
+
+function addHitTargets(svg: SVGSVGElement) {
+  for (const part of svg.querySelectorAll<SVGGElement>(".part[data-node]")) {
+    const box = part.getBBox();
+    const hit = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    hit.setAttribute("x", String(box.x - 8));
+    hit.setAttribute("y", String(box.y - 8));
+    hit.setAttribute("width", String(box.width + 16));
+    hit.setAttribute("height", String(box.height + 16));
+    hit.setAttribute("fill", "#000");
+    hit.setAttribute("fill-opacity", "0");
+    hit.setAttribute("stroke", "none");
+    hit.setAttribute("pointer-events", "all");
+    hit.classList.add("hit-target");
+    part.insertBefore(hit, part.firstChild);
+  }
+}
+
+function showSvg(svgText: string) {
+  stage.innerHTML = svgText;
+  const svg = currentSvg();
+  if (!svg) return;
+  const box = svg.viewBox.baseVal;
+  svg.setAttribute("width", String(box.width));
+  svg.setAttribute("height", String(box.height));
+  svg.classList.add("diagram-svg");
+  addHitTargets(svg);
+  emptyState.hidden = true;
+  viewport.classList.remove("is-empty", "has-error");
+  if (autoFit) fitDiagram();
+  highlightSelection();
+}
+
+function clearSvg() {
+  stage.replaceChildren();
+  emptyState.hidden = false;
+  viewport.classList.add("is-empty");
+}
+
+function mergeIssues(validation: Issue[], layout: Issue[]): IssueItem[] {
+  const merged = new Map<string, IssueItem>();
+  for (const [source, issues] of [
+    ["validation", validation],
+    ["layout", layout],
+  ] as const) {
+    for (const issue of issues) {
+      const key = `${issue.code}\0${issue.path}\0${issue.message}`;
+      const existing = merged.get(key);
+      merged.set(key, {
+        ...issue,
+        source: existing ? existing.source : source,
+      });
+    }
+  }
+  return [...merged.values()];
+}
+
+function issueElements(items: IssueItem[], errors: CommandError[]) {
+  issuesElement.replaceChildren();
+  issueCount.textContent = String(items.length + errors.length);
+
+  for (const error of errors) {
+    const card = document.createElement("div");
+    card.className = "error-card";
+    const title = document.createElement("strong");
+    title.textContent = error.message;
+    const code = document.createElement("span");
+    code.textContent = error.code;
+    card.append(title, code);
+    issuesElement.append(card);
+  }
+
+  if (items.length === 0 && errors.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "issue-empty";
+    empty.innerHTML = "<strong>No issues</strong><span>The Rust validator accepts this spec.</span>";
+    issuesElement.append(empty);
+    return;
+  }
+
+  for (const item of items) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "issue-card";
+    button.innerHTML = `
+      <span class="issue-meta"><strong>${escapeHtml(item.code)}</strong><code>${escapeHtml(item.path)}</code></span>
+      <span class="issue-message">${escapeHtml(item.message)}</span>
+      <span class="issue-hint">${escapeHtml(item.hint)}</span>
+      <span class="issue-source">${item.source === "validation" ? "Validation" : "Layout"}</span>
+    `;
+    button.addEventListener("click", () => revealIssue(item));
+    issuesElement.append(button);
+  }
+}
+
+function revealIssue(issue: IssueItem) {
+  const match = issue.path.match(/^\/nodes\/(\d+)/);
+  const index = match?.[1] === undefined ? undefined : Number(match[1]);
+  const node = index === undefined ? undefined : latestSpec?.nodes[index];
+  if (node) selectNode(node.id);
+}
+
+function selectNode(id: string | undefined) {
+  selectedNode = id;
+  highlightSelection();
+  renderInspector();
+}
+
+function highlightSelection() {
+  for (const part of stage.querySelectorAll<SVGGElement>(".part.selected")) {
+    part.classList.remove("selected");
+  }
+  if (!selectedNode) return;
+  const selector = `.part[data-node="${CSS.escape(selectedNode)}"]`;
+  stage.querySelector<SVGGElement>(selector)?.classList.add("selected");
+}
+
+function renderInspector() {
+  if (!selectedNode) {
+    inspector.innerHTML = `
+      <div class="inspector-empty">
+        <strong>Select a component</strong>
+        <span>Click a symbol in the preview to inspect its spec, properties and geometry.</span>
+      </div>`;
+    return;
+  }
+  const node = findNode(latestSpec, selectedNode);
+  if (!node) {
+    inspector.innerHTML = `
+      <div class="inspector-empty">
+        <strong>Component missing</strong>
+        <span>The selected component is no longer in the spec.</span>
+      </div>`;
+    return;
+  }
+
+  let geometry = "";
+  if (latestLayout?.geometry.dimension === "2d") {
+    const placement = latestLayout.geometry.scene.nodes[selectedNode];
+    if (placement) {
+      const width = placement.max[0] - placement.min[0];
+      const height = placement.max[1] - placement.min[1];
+      const ports = Object.entries(placement.ports)
+        .map(([name, [x, y]]) => `<li><code>${escapeHtml(name)}</code><span>${x}, ${y}</span></li>`)
+        .join("");
+      geometry = `
+        <section>
+          <h2>Geometry</h2>
+          <dl class="detail-grid">
+            <dt>Position</dt><dd>${placement.min[0]}, ${placement.min[1]}</dd>
+            <dt>Size</dt><dd>${width} × ${height}</dd>
+          </dl>
+          <ul class="port-list">${ports}</ul>
+        </section>`;
+    }
+  }
+
+  inspector.innerHTML = `
+    <section class="component-summary">
+      <span class="component-type">${escapeHtml(node.type)}</span>
+      <h2>${escapeHtml(node.id)}</h2>
+      <p>${escapeHtml(node.label || "No label")}</p>
+    </section>
+    <section>
+      <h2>Properties</h2>
+      <pre>${escapeHtml(displayJson(node.props))}</pre>
+    </section>
+    ${geometry}
+  `;
+}
+
+function scheduleRefresh(delay = 350) {
+  window.clearTimeout(renderTimer);
+  renderTimer = window.setTimeout(() => void refresh(), delay);
+}
+
+async function refresh() {
+  const revision = ++renderRevision;
+  const source = editor.value;
+  updateDocumentState();
+  setStatus("Rendering", "working");
+
+  const [validation, svg, layout] = await Promise.allSettled([
+    validateSpec(source),
+    renderSvg(source),
+    resolveLayout(source),
+  ]);
+  if (revision !== renderRevision) return;
+
+  const validationIssues = validation.status === "fulfilled" ? validation.value : [];
+  const layoutIssues = svg.status === "rejected" ? commandError(svg.reason).issues : [];
+  const errors: CommandError[] = [];
+
+  if (validation.status === "rejected") {
+    const error = commandError(validation.reason);
+    if (error.issues.length === 0) errors.push(error);
+  }
+  if (svg.status === "rejected") {
+    const error = commandError(svg.reason);
+    if (error.issues.length === 0 && errors.every((existing) => existing.message !== error.message)) {
+      errors.push(error);
+    }
+  }
+
+  issueElements(mergeIssues(validationIssues, layoutIssues), errors);
+
+  if (svg.status === "fulfilled") {
+    showSvg(svg.value);
+    setStatus(validationIssues.length ? "Rendered with issues" : "Rendered", validationIssues.length ? "stale" : "ok");
+  } else {
+    if (!currentSvg()) clearSvg();
+    viewport.classList.add("has-error");
+    setStatus("Render blocked", "error");
+  }
+
+  latestLayout = layout.status === "fulfilled" ? layout.value : undefined;
+  renderInspector();
+}
+
+function loadExample(id: string) {
+  const example = examples.find((item) => item.id === id);
+  if (!example) return;
+  editor.value = example.source;
+  selectedNode = undefined;
+  autoFit = true;
+  updateDocumentState();
+  updateCursor();
+  scheduleRefresh(0);
+}
+
+async function copyJson() {
+  try {
+    await navigator.clipboard.writeText(editor.value);
+    copyButton.textContent = "Copied";
+  } catch {
+    editor.select();
+    document.execCommand("copy");
+    copyButton.textContent = "Copied";
+  }
+  window.setTimeout(() => {
+    copyButton.textContent = "Copy JSON";
+  }, 1200);
+}
+
+async function boot() {
+  updateDocumentState();
+  updateCursor();
+  clearSvg();
+  renderInspector();
+  setStatus("Loading", "working");
+  try {
+    examples = await listExamples();
+    exampleSelect.replaceChildren(
+      ...examples.map((example) => {
+        const option = document.createElement("option");
+        option.value = example.id;
+        option.textContent = example.title;
+        return option;
+      }),
+    );
+    if (examples[0]) {
+      exampleSelect.value = examples[0].id;
+      loadExample(examples[0].id);
+    }
+  } catch (error) {
+    const command = commandError(error);
+    issueElements([], [command]);
+    setStatus("Backend unavailable", "error");
+  }
+}
+
+editor.addEventListener("input", () => {
+  updateDocumentState();
+  updateCursor();
+  scheduleRefresh();
+});
+editor.addEventListener("keyup", updateCursor);
+editor.addEventListener("click", updateCursor);
+editor.addEventListener("select", updateCursor);
+
+exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
+formatButton.addEventListener("click", () => {
+  const formatted = formatSpec(editor.value);
+  if (!formatted) return;
+  editor.value = formatted;
+  updateDocumentState();
+  scheduleRefresh(0);
+});
+copyButton.addEventListener("click", () => void copyJson());
+renderButton.addEventListener("click", () => scheduleRefresh(0));
+fitButton.addEventListener("click", fitDiagram);
+zoomOut.addEventListener("click", () => zoomButton(1 / 1.25));
+zoomIn.addEventListener("click", () => zoomButton(1.25));
+
+let panned = false;
+viewport.addEventListener("click", (event) => {
+  if (panned) {
+    panned = false;
+    return;
+  }
+  const target = event.target instanceof Element ? event.target : undefined;
+  const part = target?.closest<SVGGElement>(".part[data-node]");
+  const id = part?.dataset.node;
+  selectNode(id === selectedNode ? undefined : id);
+});
+
+let drag: { x: number; y: number; panX: number; panY: number } | undefined;
+viewport.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  drag = { x: event.clientX, y: event.clientY, panX, panY };
+});
+viewport.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  if (Math.hypot(dx, dy) <= 4) return;
+  panned = true;
+  if (!viewport.hasPointerCapture(event.pointerId)) {
+    viewport.setPointerCapture(event.pointerId);
+    viewport.classList.add("panning");
+  }
+  panX = drag.panX + dx;
+  panY = drag.panY + dy;
+  autoFit = false;
+  applyTransform();
+});
+for (const eventName of ["pointerup", "pointercancel"] as const) {
+  viewport.addEventListener(eventName, (event) => {
+    drag = undefined;
+    viewport.classList.remove("panning");
+    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+  });
+}
+viewport.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const rect = viewport.getBoundingClientRect();
+    zoomAt(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      event.deltaY < 0 ? 1.12 : 1 / 1.12,
+    );
+  },
+  { passive: false },
+);
+window.addEventListener("resize", () => {
+  if (autoFit) fitDiagram();
+});
+
+void boot();

@@ -2287,7 +2287,10 @@ dependencies = [
 name = "plzdiagram-desktop"
 version = "0.0.1"
 dependencies = [
+ "plzdiagram-core",
  "plzdiagram-domains",
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]
