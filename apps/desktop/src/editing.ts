@@ -428,6 +428,24 @@ export function renameNode(
 
 
 
+
+export function currentArrowEndpoints(
+  center: [number, number],
+  port: [number, number],
+  currentA: number,
+): [[number, number], [number, number]] | undefined {
+  if (!Number.isFinite(currentA) || Math.abs(currentA) < 1e-12) return undefined;
+  const inwardX = center[0] - port[0];
+  const inwardY = center[1] - port[1];
+  const length = Math.hypot(inwardX, inwardY);
+  if (length === 0) return undefined;
+  const outwardX = -inwardX / length;
+  const outwardY = -inwardY / length;
+  const near: [number, number] = [port[0] + outwardX * 4, port[1] + outwardY * 4];
+  const far: [number, number] = [port[0] + outwardX * 14, port[1] + outwardY * 14];
+  return currentA > 0 ? [far, near] : [near, far];
+}
+
 export function measurementSummary(
   type: string,
   props: Record<string, unknown> | undefined,

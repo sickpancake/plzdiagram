@@ -24,6 +24,7 @@ import {
   insertGround,
   insertParallelPart,
   insertSeriesPart,
+  currentArrowEndpoints,
   measurementSummary,
   measurementText,
   parsePropertyInput,
@@ -442,15 +443,69 @@ function addHitTargets(svg: SVGSVGElement) {
   }
 }
 
+
+function ensureCurrentMarker(svg: SVGSVGElement) {
+  let defs = svg.querySelector("defs");
+  if (!defs) {
+    defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    svg.prepend(defs);
+  }
+  if (defs.querySelector("#current-arrow")) return;
+  const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+  marker.setAttribute("id", "current-arrow");
+  marker.setAttribute("viewBox", "0 0 6 6");
+  marker.setAttribute("refX", "5");
+  marker.setAttribute("refY", "3");
+  marker.setAttribute("markerWidth", "5");
+  marker.setAttribute("markerHeight", "5");
+  marker.setAttribute("orient", "auto");
+  const head = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  head.setAttribute("d", "M0,0 L6,3 L0,6 Z");
+  head.setAttribute("fill", "#666");
+  marker.append(head);
+  defs.append(marker);
+}
+
+function annotateCurrentFlow(
+  part: SVGGElement,
+  definition: CatalogPart,
+  placement: { min: [number, number]; max: [number, number]; ports: Record<string, [number, number]> },
+  currentA: number,
+) {
+  const firstPort = definition.ports[0];
+  const port = firstPort ? placement.ports[firstPort] : undefined;
+  if (!port) return;
+  const center: [number, number] = [
+    (placement.min[0] + placement.max[0]) / 2,
+    (placement.min[1] + placement.max[1]) / 2,
+  ];
+  const endpoints = currentArrowEndpoints(center, port, currentA);
+  if (!endpoints) return;
+  const [[x1, y1], [x2, y2]] = endpoints;
+  const arrow = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  arrow.setAttribute("x1", String(x1));
+  arrow.setAttribute("y1", String(y1));
+  arrow.setAttribute("x2", String(x2));
+  arrow.setAttribute("y2", String(y2));
+  arrow.setAttribute("marker-end", "url(#current-arrow)");
+  arrow.classList.add("current-flow");
+  part.append(arrow);
+}
+
 function annotateMeasurements(svg: SVGSVGElement) {
   if (!showMeasurements || latestLayout?.geometry.dimension !== "2d") return;
   const scene = latestLayout.geometry.scene;
+  ensureCurrentMarker(svg);
   for (const part of svg.querySelectorAll<SVGGElement>(".part[data-node]")) {
     const id = part.dataset.node;
     const node = id && latestSpec ? findNode(latestSpec, id) : undefined;
     const values = latestOperatingPoint?.parts.find((item) => item.id === id);
     const placement = id ? scene.nodes[id] : undefined;
     if (!id || !node || !values || !placement) continue;
+    const definition = catalog.find((item) => item.kind === node.type);
+    if (definition?.ports.length === 2 && values.currentA !== undefined) {
+      annotateCurrentFlow(part, definition, placement, values.currentA);
+    }
     const text = measurementSummary(
       node.type,
       (node.props ?? {}) as Record<string, unknown>,
@@ -491,7 +546,7 @@ function setMeasurementsVisible(visible: boolean) {
     // Persistence is optional.
   }
   updateMeasurementsButton();
-  for (const annotation of stage.querySelectorAll(".measurement")) annotation.remove();
+  for (const annotation of stage.querySelectorAll(".measurement, .current-flow")) annotation.remove();
   const svg = currentSvg();
   if (svg) annotateMeasurements(svg);
 }

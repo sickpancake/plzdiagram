@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  currentArrowEndpoints,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -421,6 +422,14 @@ test("updateSpecTitle sets or clears the document title", () => {
   assert.equal(updateSpecTitle(titled, " ").title, undefined);
 });
 
+
+
+test("currentArrowEndpoints follow the sign on the first catalog port", () => {
+  assert.deepEqual(currentArrowEndpoints([10, 0], [0, 0], 0.003), [[-14, 0], [-4, 0]]);
+  assert.deepEqual(currentArrowEndpoints([10, 0], [0, 0], -0.003), [[-4, 0], [-14, 0]]);
+  assert.deepEqual(currentArrowEndpoints([0, 10], [0, 0], 0.003), [[0, -14], [0, -4]]);
+  assert.equal(currentArrowEndpoints([10, 0], [0, 0], 0), undefined);
+});
 
 test("measurementSummary annotates parts and incorrect meter readings", () => {
   assert.equal(measurementSummary("resistor", {}, 3, 0.003), "3 V · 3 mA");

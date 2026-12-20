@@ -465,6 +465,13 @@ p {
   pointer-events: none;
 }
 
+
+.diagram-svg .part .current-flow {
+  stroke: #666;
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+
 .empty-state {
   position: absolute;
   inset: 0;
