@@ -64,11 +64,51 @@ export function insertSeriesPart(
   const otherEndpoint = edge.from === selectedEndpoint ? edge.to : edge.from;
   const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
   spec.nodes.splice(nodeIndex + 1, 0, { id, type: newKind });
-  editEdges.splice(
-    edgeIndex,
-    1,
-    { from: selectedEndpoint, to: `${id}.${addedPart.ports[0]}` },
-    { from: `${id}.${addedPart.ports[1]}`, to: otherEndpoint },
+  const selectedFirst =
+    (selectedPort === selectedPart.ports[0]) === (selected.type === "battery");
+  const firstWire = selectedFirst
+    ? { from: selectedEndpoint, to: `${id}.${addedPart.ports[0]}` }
+    : { from: otherEndpoint, to: `${id}.${addedPart.ports[0]}` };
+  const secondWire = selectedFirst
+    ? { from: `${id}.${addedPart.ports[1]}`, to: otherEndpoint }
+    : { from: `${id}.${addedPart.ports[1]}`, to: selectedEndpoint };
+  editEdges.splice(edgeIndex, 1, firstWire, secondWire);
+  spec.edges = editEdges;
+  return { spec, id };
+}
+
+export function insertParallelPart(
+  source: DiagramSpec,
+  selectedId: string,
+  newKind: string,
+  catalog: CatalogPart[],
+): { spec: DiagramSpec; id: string } | undefined {
+  const selected = source.nodes.find((node) => node.id === selectedId);
+  const selectedPart = catalog.find((part) => part.kind === selected?.type);
+  const addedPart = catalog.find((part) => part.kind === newKind);
+  if (!selected || selectedPart?.ports.length !== 2 || addedPart?.ports.length !== 2) {
+    return undefined;
+  }
+
+  const edges = source.edges ?? [];
+  const sides = selectedPart.ports.map((port) => {
+    const endpoint = `${selectedId}.${port}`;
+    const matches = edges.filter((edge) => edge.from === endpoint || edge.to === endpoint);
+    if (matches.length !== 1) return undefined;
+    const edge = matches[0]!;
+    return edge.from === endpoint ? edge.to : edge.from;
+  });
+  const [firstSide, secondSide] = sides;
+  if (!firstSide || !secondSide || firstSide === secondSide) return undefined;
+
+  const spec = copySpec(source);
+  const id = nextNodeId(spec, newKind);
+  const nodeIndex = spec.nodes.findIndex((node) => node.id === selectedId);
+  spec.nodes.splice(nodeIndex + 1, 0, { id, type: newKind });
+  const editEdges = spec.edges ?? [];
+  editEdges.push(
+    { from: firstSide, to: `${id}.${addedPart.ports[0]}` },
+    { from: `${id}.${addedPart.ports[1]}`, to: secondSide },
   );
   spec.edges = editEdges;
   return { spec, id };

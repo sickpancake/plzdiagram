@@ -37,8 +37,8 @@ meter wiring and nominal DC circuit checks.
 The Rust core can lay out electrical series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
 diagrams and renders SVG through the same Rust code. The desktop app renders
 electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
-component inspector. It autosaves the open document, inserts or deletes series
-two-pin parts, edits labels and catalog properties, and exports SVG or resolved
+component inspector. It autosaves the open document, inserts or deletes two-pin parts
+in series or parallel, edits labels and catalog properties, and exports SVG or resolved
 layout JSON to Downloads. Other layouts, additional domain rules, freeform
 visual editing and PNG/PDF export from the desktop are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.

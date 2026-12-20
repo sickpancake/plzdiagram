@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  insertParallelPart,
   insertSeriesPart,
   nextNodeId,
   parsePropertyInput,
@@ -38,6 +39,60 @@ test("insertSeriesPart splices a two-pin part into an existing wire", () => {
     ["B1", "R2", "R1"],
   );
   assert.equal(spec.edges?.length, 1);
+});
+
+test("insertSeriesPart keeps diode polarity on a load's input side", () => {
+  const result = insertSeriesPart(spec, "R1", "led", catalog);
+  assert.equal(result?.id, "D1");
+  assert.deepEqual(result?.spec.edges, [
+    { from: "B1.positive", to: "D1.anode" },
+    { from: "D1.cathode", to: "R1.a" },
+  ]);
+});
+
+test("insertParallelPart adds a matching branch across a two-pin part", () => {
+  const loop: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  const result = insertParallelPart(loop, "R1", "led", catalog);
+  assert.equal(result?.id, "D1");
+  assert.deepEqual(result?.spec.edges?.slice(-2), [
+    { from: "B1.positive", to: "D1.anode" },
+    { from: "D1.cathode", to: "B1.negative" },
+  ]);
+  assert.deepEqual(
+    result?.spec.nodes.map((node) => node.id),
+    ["B1", "R1", "D1"],
+  );
+});
+
+test("insertParallelPart rejects a pin shared by several wires", () => {
+  const parallel: DiagramSpec = {
+    domain: "electrical",
+    nodes: [
+      { id: "B1", type: "battery" },
+      { id: "R1", type: "resistor" },
+      { id: "D1", type: "led" },
+      { id: "D2", type: "led" },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "D1.anode" },
+      { from: "R1.b", to: "D2.anode" },
+      { from: "D1.cathode", to: "B1.negative" },
+      { from: "D2.cathode", to: "B1.negative" },
+    ],
+  };
+  assert.equal(insertParallelPart(parallel, "R1", "led", catalog), undefined);
+  assert.notEqual(insertParallelPart(parallel, "D1", "led", catalog), undefined);
 });
 
 test("removeSeriesPart reverses a series insertion", () => {

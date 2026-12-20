@@ -14,6 +14,7 @@ import {
   type Issue,
 } from "./backend";
 import {
+  insertParallelPart,
   insertSeriesPart,
   parsePropertyInput,
   propertyInputValue,
@@ -47,6 +48,10 @@ root.innerHTML = `
       </label>
       <div class="top-actions">
         <select id="part-select" aria-label="Component to insert"></select>
+        <select id="insert-mode" aria-label="Insertion mode">
+          <option value="series">series</option>
+          <option value="parallel">parallel</option>
+        </select>
         <button id="add-part-button" type="button" disabled>Insert part</button>
         <button id="format-button" type="button">Format</button>
         <button id="copy-button" type="button">Copy JSON</button>
@@ -124,6 +129,7 @@ function element<T extends HTMLElement>(selector: string): T {
 const editor = element<HTMLTextAreaElement>("#editor");
 const exampleSelect = element<HTMLSelectElement>("#example-select");
 const partSelect = element<HTMLSelectElement>("#part-select");
+const insertMode = element<HTMLSelectElement>("#insert-mode");
 const addPartButton = element<HTMLButtonElement>("#add-part-button");
 const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
@@ -556,9 +562,10 @@ function replaceDocument(spec: DiagramSpec) {
 
 function insertPart() {
   if (!latestSpec || !selectedNode) return;
-  const result = insertSeriesPart(latestSpec, selectedNode, partSelect.value, catalog);
+  const insert = insertMode.value === "parallel" ? insertParallelPart : insertSeriesPart;
+  const result = insert(latestSpec, selectedNode, partSelect.value, catalog);
   if (!result) {
-    setStatus("Select a wired two-pin part", "error");
+    setStatus(`Cannot insert ${insertMode.value} here`, "error");
     return;
   }
   selectedNode = result.id;
