@@ -50,6 +50,12 @@ export function propertyDisplayName(name: string): string {
 
 
 
+
+export function wirePotentialText(voltage: number | null | undefined): string {
+  if (voltage === null || voltage === undefined) return "Nominal wire potential unavailable";
+  return `Nominal wire potential ${measurementText(voltage, "V")}`;
+}
+
 export function adjacentNodeId(ids: string[], current: string | undefined, direction: number): string | undefined {
   if (ids.length === 0 || direction === 0) return undefined;
   const index = current === undefined ? -1 : ids.indexOf(current);

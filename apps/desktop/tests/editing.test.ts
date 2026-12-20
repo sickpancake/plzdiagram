@@ -18,6 +18,7 @@ import {
   steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
+  wirePotentialText,
 } from "../src/editing.ts";
 import type { CatalogPart } from "../src/backend.ts";
 import type { DiagramSpec } from "../src/generated/spec.ts";
@@ -430,6 +431,12 @@ test("updateSpecTitle sets or clears the document title", () => {
 
 
 
+
+
+test("wirePotentialText explains known and unavailable potentials", () => {
+  assert.equal(wirePotentialText(0.003), "Nominal wire potential 3 mV");
+  assert.equal(wirePotentialText(null), "Nominal wire potential unavailable");
+});
 
 test("adjacentNodeId cycles through the component order", () => {
   assert.equal(adjacentNodeId(["B1", "R1", "R2"], undefined, 1), "B1");

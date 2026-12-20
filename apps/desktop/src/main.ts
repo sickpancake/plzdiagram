@@ -37,6 +37,7 @@ import {
   steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
+  wirePotentialText,
 } from "./editing";
 import { DocumentHistory } from "./history";
 import type { ResolvedLayout } from "./generated/layout";
@@ -115,7 +116,7 @@ root.innerHTML = `
         <div class="preview-toolbar">
           <div>
             <h1 id="preview-heading">Circuit preview</h1>
-            <p id="preview-subtitle">Rendered by the Rust layout engine</p>
+            <p id="preview-subtitle">Click parts to edit or wires for their potential</p>
           </div>
           <div class="preview-actions">
             <span id="status-pill" class="status-pill">Starting</span>
@@ -459,6 +460,25 @@ function addHitTargets(svg: SVGSVGElement) {
     hit.setAttribute("pointer-events", "all");
     hit.classList.add("hit-target");
     part.insertBefore(hit, part.firstChild);
+  }
+
+  const wires = [...svg.querySelectorAll<SVGPolylineElement>("polyline")];
+  for (const [index, wire] of wires.entries()) {
+    wire.dataset.wire = String(index);
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = wirePotentialText(latestOperatingPoint?.wireVoltages[index]);
+    wire.appendChild(title);
+
+    const hit = wire.cloneNode(false) as SVGPolylineElement;
+    hit.dataset.wire = String(index);
+    hit.setAttribute("stroke", "#000");
+    hit.setAttribute("stroke-opacity", "0");
+    hit.setAttribute("stroke-width", "12");
+    hit.setAttribute("fill", "none");
+    hit.setAttribute("pointer-events", "stroke");
+    hit.setAttribute("cursor", "help");
+    hit.classList.add("wire-hit");
+    wire.insertAdjacentElement("afterend", hit);
   }
 }
 
@@ -1325,6 +1345,15 @@ viewport.addEventListener("click", (event) => {
     return;
   }
   const target = event.target instanceof Element ? event.target : undefined;
+  const wire = target?.closest<SVGPolylineElement>("polyline[data-wire]");
+  if (wire?.dataset.wire !== undefined && latestSpec) {
+    const index = Number(wire.dataset.wire);
+    const edge = latestSpec.edges?.[index];
+    const endpoints = edge ? `${edge.from} ↔ ${edge.to} · ` : "";
+    showToast(`${endpoints}${wirePotentialText(latestOperatingPoint?.wireVoltages[index])}`);
+    selectNode(undefined);
+    return;
+  }
   const part = target?.closest<SVGGElement>(".part[data-node]");
   const id = part?.dataset.node;
   const currentId = id && latestSpec && findNode(latestSpec, id) ? id : undefined;

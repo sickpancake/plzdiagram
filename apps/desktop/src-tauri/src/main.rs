@@ -255,6 +255,7 @@ struct OperatingPartValues {
 struct OperatingPointValues {
     status: &'static str,
     parts: Vec<OperatingPartValues>,
+    wire_voltages: Vec<Option<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     supplied_power_w: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -299,6 +300,7 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
     Ok(OperatingPointValues {
         status,
         parts,
+        wire_voltages: point.wire_voltages,
         supplied_power_w: power.map(|(supplied, _)| supplied),
         absorbed_power_w: power.map(|(_, absorbed)| absorbed),
     })
@@ -517,6 +519,8 @@ mod tests {
         assert!((resistor.current_a.unwrap() - 0.003).abs() < 1e-9);
         assert!((point.supplied_power_w.unwrap() - 0.018).abs() < 1e-9);
         assert!((point.absorbed_power_w.unwrap() - 0.018).abs() < 1e-9);
+        assert_eq!(point.wire_voltages.len(), 5);
+        assert!((point.wire_voltages[0].unwrap() - 6.0).abs() < 1e-9);
     }
 
 
