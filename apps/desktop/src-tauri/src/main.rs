@@ -544,7 +544,7 @@ mod tests {
             .into_iter()
             .find(|example| example.id == "loaded-battery")
             .unwrap();
-        let point = operating_point(example.source.into()).unwrap();
+        let point = operating_point(example.source).unwrap();
         assert_eq!(point.status, "complete");
         assert_eq!(point.load_resistance_ohm, Some(450.0));
         let battery = point.parts.iter().find(|part| part.id == "B1").unwrap();
