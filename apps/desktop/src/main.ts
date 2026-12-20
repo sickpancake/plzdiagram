@@ -73,29 +73,37 @@ if (!root) throw new Error("missing #app");
 root.innerHTML = `
   <div class="shell">
     <header class="topbar">
-      <div class="brand" aria-label="plzdiagram">
-        <span class="brand-mark">plz</span>
-        <div>
-          <strong>plzdiagram</strong>
-          <span>Electrical studio</span>
-        </div>
+      <div class="chrome-row">
+        <div class="document-tab"><span id="document-tab-title">Untitled circuit</span></div>
+        <span class="chrome-meta">Circuit design</span>
       </div>
-      <label class="example-picker">
-        <span>Example</span>
-        <select id="example-select" aria-label="Load example"></select>
-      </label>
-      <button id="editor-toggle" type="button" title="Show or hide the JSON editor (Ctrl/⌘+B)" aria-pressed="true">JSON</button>
-      <div class="top-actions">
-        <select id="part-select" aria-label="Component to insert"></select>
-        <select id="insert-mode" aria-label="Insertion mode">
-          <option value="series">in series</option>
-          <option value="parallel">in parallel</option>
-        </select>
-        <select id="insert-pin" aria-label="Series insertion pin" disabled>
-          <option>pin</option>
-        </select>
-        <button id="add-part-button" type="button" disabled>Insert part</button>
-        <button id="render-button" class="primary" type="button">Render</button>
+      <div class="ribbon-row">
+        <div class="ribbon-tabs" aria-hidden="true">
+          <span>DESIGN</span>
+          <span class="active">CIRCUIT</span>
+          <span>TOOLS</span>
+        </div>
+        <div class="ribbon-controls">
+          <div class="ribbon-group workspace-group">
+            <label class="example-picker">
+              <span>Example</span>
+              <select id="example-select" aria-label="Load example"></select>
+            </label>
+            <button id="editor-toggle" type="button" title="Show or hide the JSON editor (Ctrl/⌘+B)" aria-pressed="true">JSON</button>
+          </div>
+          <div class="top-actions ribbon-group">
+            <select id="part-select" aria-label="Component to insert"></select>
+            <select id="insert-mode" aria-label="Insertion mode">
+              <option value="series">in series</option>
+              <option value="parallel">in parallel</option>
+            </select>
+            <select id="insert-pin" aria-label="Series insertion pin" disabled>
+              <option>pin</option>
+            </select>
+            <button id="add-part-button" type="button" disabled>Insert part</button>
+            <button id="render-button" class="primary" type="button">Render</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -207,6 +215,7 @@ const specCounts = element<HTMLElement>("#spec-counts");
 const cursorPosition = element<HTMLElement>("#cursor-position");
 const documentState = element<HTMLElement>("#document-state");
 const documentFile = element<HTMLElement>("#document-file");
+const documentTabTitle = element<HTMLElement>("#document-tab-title");
 const statusPill = element<HTMLElement>("#status-pill");
 const zoomOut = element<HTMLButtonElement>("#zoom-out");
 const zoomIn = element<HTMLButtonElement>("#zoom-in");
@@ -402,6 +411,11 @@ function redoDocument() {
 function updateDocumentState() {
   latestSpec = parseSpec(editor.value);
   specCounts.textContent = counts(latestSpec);
+  const tabTitle = documentPath
+    ? pathFilename(documentPath)
+    : (latestSpec?.title?.trim() || "Untitled circuit");
+  documentTabTitle.textContent = tabTitle;
+  documentTabTitle.title = tabTitle;
   if (!latestSpec) {
     documentState.textContent = "Invalid JSON";
     documentState.className = "error-text";
