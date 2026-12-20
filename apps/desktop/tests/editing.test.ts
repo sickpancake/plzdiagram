@@ -16,6 +16,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
@@ -437,6 +438,21 @@ test("updateSpecTitle sets or clears the document title", () => {
 
 
 
+
+
+test("starterSpec is a complete simple series circuit", () => {
+  const starter = starterSpec();
+  assert.deepEqual(
+    starter.nodes.map((node) => node.id),
+    ["B1", "R1"],
+  );
+  assert.deepEqual(starter.edges, [
+    { from: "B1.positive", to: "R1.a" },
+    { from: "R1.b", to: "B1.negative" },
+  ]);
+  assert.equal(starter.nodes[0]?.props?.voltage_v, 9);
+  assert.equal(starter.nodes[1]?.props?.resistance_ohm, 1000);
+});
 
 test("quickFixForIssue offers meter and unknown-component repairs", () => {
   const meter: DiagramSpec = {

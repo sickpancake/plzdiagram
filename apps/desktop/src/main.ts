@@ -35,6 +35,7 @@ import {
   renameNode,
   replacePartKind,
   rotatePart,
+  starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
   updateSpecTitle,
@@ -98,6 +99,7 @@ root.innerHTML = `
           <span class="editor-language">JSON</span>
         </div>
         <div class="editor-toolbar" aria-label="Document actions">
+          <button id="new-button" type="button" title="Start a simple editable series circuit">New</button>
           <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
           <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
           <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
@@ -182,6 +184,7 @@ const insertPin = element<HTMLSelectElement>("#insert-pin");
 const addPartButton = element<HTMLButtonElement>("#add-part-button");
 const formatButton = element<HTMLButtonElement>("#format-button");
 const copyButton = element<HTMLButtonElement>("#copy-button");
+const newButton = element<HTMLButtonElement>("#new-button");
 const openButton = element<HTMLButtonElement>("#open-button");
 const saveButton = element<HTMLButtonElement>("#save-button");
 const saveAsButton = element<HTMLButtonElement>("#save-as-button");
@@ -1069,6 +1072,15 @@ function replaceDocument(spec: DiagramSpec) {
   commitDocument(`${JSON.stringify(spec, null, 2)}\n`);
 }
 
+
+function newStarterCircuit() {
+  setLinkedFile(undefined, undefined);
+  selectedNode = "R1";
+  autoFit = true;
+  replaceDocument(starterSpec());
+  showToast("New starter circuit — Undo restores the previous document");
+}
+
 function insertPart() {
   if (!latestSpec || !selectedNode) return;
   const result =
@@ -1330,6 +1342,7 @@ editor.addEventListener("keyup", updateCursor);
 editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
+newButton.addEventListener("click", newStarterCircuit);
 openButton.addEventListener("click", () => void openDocumentFile());
 saveButton.addEventListener("click", () => void saveDocumentFile());
 saveAsButton.addEventListener("click", () => void saveDocumentFile(true));

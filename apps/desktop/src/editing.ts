@@ -136,6 +136,22 @@ function insertionProps(kind: string): Record<string, unknown> {
 }
 
 
+
+export function starterSpec(): DiagramSpec {
+  return {
+    domain: "electrical",
+    title: "Simple series circuit",
+    nodes: [
+      { id: "B1", type: "battery", props: { voltage_v: 9 } },
+      { id: "R1", type: "resistor", props: { resistance_ohm: 1000, power_w: 0.25 } },
+    ],
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+}
+
 export type IssueQuickFix =
   | { action: "nominal-reading"; nodeId: string; label: string }
   | { action: "replace-kind"; nodeId: string; kind: string; label: string };
