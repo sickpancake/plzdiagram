@@ -536,10 +536,10 @@ fn measurement_annotation(
         (
             "middle",
             (x0 + x1) / 2.0,
-            y0 - GAP - style.label / 2.0 - font - 3.0,
+            y0 - GAP - style.label / 2.0 - font - 6.0,
         )
     } else {
-        ("start", x1 + GAP, (y0 + y1) / 2.0 + font + 3.0)
+        ("start", x1 + GAP, (y0 + y1) / 2.0 + font + 6.0)
     };
     let width = label_width(&text) * font / LABEL_FONT;
     let left = if horizontal { x - width / 2.0 } else { x };
