@@ -693,14 +693,29 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
     </section>`;
 }
 
+
+function componentPicker(): string {
+  if (!latestSpec?.nodes.length) return "";
+  const buttons = latestSpec.nodes
+    .map((node) => {
+      const issue = issueNodeIds.has(node.id) ? " issue" : "";
+      return `<button class="component-choice${issue}" data-select="${escapeHtml(node.id)}" type="button">
+        <span>${escapeHtml(node.id)}</span><small>${escapeHtml(node.type)}</small>
+      </button>`;
+    })
+    .join("");
+  return `<div class="component-list" aria-label="Components">${buttons}</div>`;
+}
+
 function renderInspector() {
   updateInsertState();
   if (!selectedNode) {
     inspector.innerHTML = `
       <div class="inspector-empty">
         <strong>Select a component</strong>
-        <span>Click a symbol in the preview to inspect its spec, properties and geometry.</span>
-      </div>`;
+        <span>Click a symbol in the preview or choose one below.</span>
+      </div>
+      ${componentPicker()}`;
     return;
   }
   const node = findNode(latestSpec, selectedNode);
@@ -1107,6 +1122,11 @@ insertMode.addEventListener("change", updateInsertState);
 addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
+  const choice = target?.closest<HTMLElement>("[data-select]");
+  if (choice?.dataset.select) {
+    selectNode(choice.dataset.select);
+    return;
+  }
   if (target?.closest("[data-action='use-nominal']")) useNominalReading();
   if (target?.closest("[data-action='duplicate']")) duplicateSelectedPart();
   if (target?.closest("[data-action='rotate']")) rotateSelectedPart();

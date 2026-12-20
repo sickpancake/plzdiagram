@@ -615,7 +615,7 @@ p {
 
 .inspector-empty {
   display: grid;
-  height: 100%;
+  min-height: 132px;
   place-content: center;
   gap: 7px;
   color: var(--muted);
@@ -630,6 +630,30 @@ p {
   max-width: 210px;
   font-size: 12px;
   line-height: 1.4;
+}
+
+
+.component-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.component-choice {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.component-choice small {
+  color: var(--muted);
+}
+
+.component-choice.issue {
+  border-color: rgb(255 176 32 / 45%);
+  color: var(--warning);
 }
 
 .inspector-content section {
