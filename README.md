@@ -46,8 +46,8 @@ parts or voltmeters across a part in parallel (with the voltmeter `across` path
 filled in), taps a chosen pin with a ground symbol, duplicates branch parts in
 parallel, deletes, rotates or replaces parts, renames them while updating wire and
 meter references, edits labels and catalog properties with engineering-unit suffixes, and shows nominal DC voltage,
-current and power when the linear circuit can be solved, including a whole-circuit
-power balance and equivalent load. Optional drawing annotations show those values,
+current, power, pin potentials and resistor rating use when the linear circuit can be
+solved, including a whole-circuit power balance and equivalent load. Optional drawing annotations show those values,
 conventional current direction arrows and voltage-colored wires, and can be embedded in SVG, PNG and PDF
 exports. Clicking a preview wire reports its exact nominal potential, and common validation findings offer one-click repairs. Presentation
 settings can show the document title, increase text size or use high contrast. It

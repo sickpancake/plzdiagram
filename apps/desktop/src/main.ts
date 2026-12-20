@@ -30,6 +30,7 @@ import {
   measurementText,
   ohmLawText,
   parsePropertyInput,
+  pinPotentials,
   powerRatingText,
   propertyDisplayName,
   propertyInputValue,
@@ -851,6 +852,15 @@ function operatingSection(node: NonNullable<ReturnType<typeof findNode>>): strin
       rows.push(`<dt>Rating use</dt><dd${stress}>${ratingUse}</dd>`);
     }
   }
+  const ports = catalog.find((part) => part.kind === node.type)?.ports ?? [];
+  const pins = latestSpec ? pinPotentials(latestSpec, node.id, ports, latestOperatingPoint?.wireVoltages) : [];
+  const pinText = pins
+    .map((pin) =>
+      typeof pin.voltage === "number" ? `${escapeHtml(pin.port)} ${measurementText(pin.voltage, "V")}` : "",
+    )
+    .filter(Boolean)
+    .join(" · ");
+  if (pinText) rows.push(`<dt>Pin potentials</dt><dd>${pinText}</dd>`);
   if (rows.length === 0) return "";
   const steadyState = steadyStateExplanation(node.type);
   const reading = nominalReading(node);

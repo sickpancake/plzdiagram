@@ -53,6 +53,28 @@ export function propertyDisplayName(name: string): string {
 
 
 
+
+export interface PinPotential {
+  port: string;
+  voltage: number | null | undefined;
+}
+
+export function pinPotentials(
+  spec: DiagramSpec,
+  nodeId: string,
+  ports: string[],
+  wireVoltages: (number | null)[] | undefined,
+): PinPotential[] {
+  return ports.map((port) => {
+    const endpoint = `${nodeId}.${port}`;
+    const index = (spec.edges ?? []).findIndex((edge) => edge.from === endpoint || edge.to === endpoint);
+    return {
+      port,
+      voltage: index >= 0 ? wireVoltages?.[index] : undefined,
+    };
+  });
+}
+
 export function powerRatingText(powerW: number | undefined, ratingW: number | undefined): string | undefined {
   if (powerW === undefined || ratingW === undefined || powerW < 0 || ratingW <= 0) return undefined;
   const percent = (powerW / ratingW) * 100;

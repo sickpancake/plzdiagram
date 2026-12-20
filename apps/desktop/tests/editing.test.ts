@@ -11,6 +11,7 @@ import {
   nextNodeId,
   ohmLawText,
   parsePropertyInput,
+  pinPotentials,
   powerRatingText,
   propertyDisplayName,
   propertyInputValue,
@@ -501,6 +502,22 @@ test("replacePartKind can repair an unknown component with useful defaults", () 
 });
 
 
+
+
+test("pinPotentials looks up the first wire touching each pin", () => {
+  const divider = {
+    ...spec,
+    edges: [
+      { from: "B1.positive", to: "R1.a" },
+      { from: "R1.b", to: "B1.negative" },
+    ],
+  };
+  assert.deepEqual(pinPotentials(divider, "R1", ["a", "b"], [9, 0]), [
+    { port: "a", voltage: 9 },
+    { port: "b", voltage: 0 },
+  ]);
+  assert.deepEqual(pinPotentials(divider, "R2", ["a"], [9, 0]), [{ port: "a", voltage: undefined }]);
+});
 
 test("powerRatingText summarizes resistor rating use", () => {
   assert.equal(powerRatingText(0.081, 0.25), "32% of 250 mW");
