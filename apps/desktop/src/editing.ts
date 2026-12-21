@@ -362,6 +362,28 @@ export function removeFlowchartNode(source: DiagramSpec, id: string): DiagramSpe
   return spec;
 }
 
+export function setTransition(
+  source: DiagramSpec,
+  from: string,
+  to: string,
+  label: string,
+  index?: number,
+): DiagramSpec | undefined {
+  if (source.domain !== "flowchart" || (index !== undefined && !source.edges?.[index])) return undefined;
+  if ([from, to].some((id) => source.nodes.filter((node) => node.id === id).length !== 1)) return undefined;
+  const spec = copySpec(source);
+  const edges = (spec.edges ??= []);
+  edges[index ?? edges.length] = label.trim() ? { from, to, label } : { from, to };
+  return spec;
+}
+
+export function removeTransition(source: DiagramSpec, index: number): DiagramSpec | undefined {
+  if (source.domain !== "flowchart" || !source.edges?.[index]) return undefined;
+  const spec = copySpec(source);
+  spec.edges!.splice(index, 1);
+  return spec;
+}
+
 export type IssueQuickFix =
   | { action: "nominal-reading"; nodeId: string; label: string }
   | { action: "replace-kind"; nodeId: string; kind: string; label: string };

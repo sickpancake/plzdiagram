@@ -35,7 +35,13 @@ fn endpoint_id(endpoint: &str) -> &str {
 }
 
 pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<plzdiagram_core::Issue>) {
+    let mut kinds = BTreeMap::new();
     for (index, node) in spec.nodes.iter().enumerate() {
+        // Only ambiguous IDs lack a kind. Other transitions can be repaired independently.
+        kinds
+            .entry(node.id.as_str())
+            .and_modify(|kind| *kind = None)
+            .or_insert(Some(node.kind.as_str()));
         if !valid_id(&node.id) {
             issues.push(issue(
                 "invalid_id",
@@ -68,19 +74,12 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<plzdiagram_core::Iss
         }
     }
 
-    if !issues.is_empty() {
-        return;
-    }
-    let kinds: BTreeMap<_, _> = spec
-        .nodes
-        .iter()
-        .map(|node| (node.id.as_str(), node.kind.as_str()))
-        .collect();
+    let kind = |id: &str| kinds.get(id).copied().flatten();
     let mut branch_labels: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for (index, edge) in spec.edges.iter().enumerate() {
-        let from = endpoint_id(&edge.from);
-        let to = endpoint_id(&edge.to);
-        if kinds.get(from) == Some(&"end") {
+        let from = edge.from.as_str();
+        let to = edge.to.as_str();
+        if kind(from) == Some("end") {
             issues.push(issue(
                 "invalid_transition",
                 format!("/edges/{index}/from"),
@@ -88,7 +87,7 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<plzdiagram_core::Iss
                 "Connect from a start, process or decision node, or change this node's type.",
             ));
         }
-        if kinds.get(to) == Some(&"start") {
+        if kind(to) == Some("start") {
             issues.push(issue(
                 "invalid_transition",
                 format!("/edges/{index}/to"),
@@ -96,7 +95,7 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<plzdiagram_core::Iss
                 "Connect to a process, decision or end node, or change this node's type.",
             ));
         }
-        if kinds.get(from) == Some(&"decision")
+        if kind(from) == Some("decision")
             && let Some(label) = edge
                 .label
                 .as_deref()

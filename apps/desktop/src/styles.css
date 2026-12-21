@@ -1047,6 +1047,26 @@ polyline.wire-selected:not(.wire-hit) {
   filter: drop-shadow(0 0 2px rgb(0 132 200 / 70%));
 }
 
+.transition-form {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.transition-form .error-text {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.diagram-svg .edge-label {
+  cursor: pointer;
+}
+
+.diagram-svg .edges > polyline.wire-selected {
+  stroke: var(--accent);
+  stroke-width: 2.25px;
+}
+
 .wire-endpoints {
   display: grid;
   gap: 6px;

@@ -59,6 +59,8 @@ Built:
   properties. Flowcharts use the same JSON editor, diagnostics, selection, inspector editing
   of type, ID and label, pan/zoom, file and export workflow. Add flowchart nodes
   from the catalog and delete them together with their incident transitions.
+  Select an arrow or its label to change or delete a transition. The inspector
+  checks new and edited transitions with Rust before committing them.
 Planned, not built: non-series-parallel circuits (bridges), math domain layout and rules,
 freeform visual editing and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
