@@ -228,6 +228,63 @@ fn open_series_branches_use_zero_current_without_inventing_voltages() {
 }
 
 #[test]
+fn small_readings_and_ratings_use_relative_tolerance() {
+    let mut spec = spec(include_str!("../../../examples/electrical/meters.json"));
+    spec.nodes[2]
+        .props
+        .insert("resistance_ohm".into(), 8_999_999_800_u64.into());
+    for (reading, valid) in [(0., false), (1e-9, true), (1.0005e-9, true), (2e-9, false)] {
+        spec.nodes[1]
+            .props
+            .insert("reading_a".into(), reading.into());
+        if valid {
+            assert!(validate(&spec).is_empty());
+        } else {
+            assert_eq!(
+                issue(&spec),
+                (
+                    "incorrect_reading".into(),
+                    "/nodes/1/props/reading_a".into()
+                )
+            );
+        }
+    }
+    spec.nodes[1].props.insert("range_a".into(), 1.5e-9.into());
+    assert_eq!(issue(&spec).0, "meter_out_of_range");
+    spec.nodes[1].props.remove("reading_a");
+    spec.nodes[1].props.insert("range_a".into(), 5e-10.into());
+    assert_eq!(issue(&spec).1, "/nodes/1/props/range_a");
+    spec.nodes[1].props.remove("range_a");
+    spec.nodes[3].props.insert("power_w".into(), 1e-16.into());
+    assert_eq!(issue(&spec).0, "exceeds_component_rating");
+}
+
+#[test]
+fn picovolt_readings_remain_visible_in_diagnostics_and_drawings() {
+    let mut spec = spec(include_str!(
+        "../../../examples/electrical/voltage-divider.json"
+    ));
+    spec.nodes[0].props.insert("voltage_v".into(), 6e-12.into());
+    spec.nodes[3].props.insert("reading_v".into(), 0.into());
+    let issues = validate(&spec);
+    assert_eq!(issues.len(), 1);
+    assert!(issues[0].message.contains("3 pV"), "{issues:?}");
+    let image = plzdiagram_domains::render_svg_with_options(
+        &spec,
+        plzdiagram_domains::electrical::svg::DrawingOptions {
+            show_measurements: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let svg = String::from_utf8(image).unwrap();
+    assert!(svg.contains("nominal 3 pV"));
+    assert!(svg.contains("6 pV red"));
+    spec.nodes[3].props.insert("reading_v".into(), 3e-12.into());
+    assert!(validate(&spec).is_empty());
+}
+
+#[test]
 fn stated_reading_cannot_exceed_the_meter_range() {
     let mut spec = spec(include_str!(
         "../../../examples/electrical/voltage-divider.json"

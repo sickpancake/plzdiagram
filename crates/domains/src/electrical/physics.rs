@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use plzdiagram_core::{DiagramSpec, Issue, Node};
 
 use super::{
-    issue,
+    engineering_text, issue,
     layout::{Circuit, Tree, connect, reduce},
 };
 
@@ -174,7 +174,7 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
     let Some(source_voltage) = number(&spec.nodes[battery], "voltage_v") else {
         return OperatingPoint::Incomplete;
     };
-    if source_voltage <= EPSILON {
+    if source_voltage <= 0.0 {
         return OperatingPoint::Incomplete;
     }
     let load_resistance = match load(&tree, spec) {
@@ -419,17 +419,12 @@ fn assign(
     }
 }
 
-fn text(value: f64) -> String {
-    let fixed = format!("{value:.9}");
-    fixed.trim_end_matches('0').trim_end_matches('.').into()
-}
-
-fn close(actual: f64, expected: f64) -> bool {
-    (actual - expected).abs() <= EPSILON + TOLERANCE * actual.abs().max(expected.abs())
+pub(super) fn close(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() <= TOLERANCE * actual.abs().max(expected.abs())
 }
 
 fn exceeds(actual: f64, limit: f64) -> bool {
-    actual > limit + EPSILON + TOLERANCE * limit.abs()
+    actual > limit + TOLERANCE * limit.abs()
 }
 
 fn meter_issue(
@@ -444,12 +439,10 @@ fn meter_issue(
         "meter_out_of_range",
         path,
         format!(
-            "Meter '{}' has {} {} outside its {} {} range.",
+            "Meter '{}' has {} outside its {} range.",
             node.id,
-            text(actual),
-            unit,
-            text(limit),
-            unit
+            engineering_text(actual, unit),
+            engineering_text(limit, unit)
         ),
         format!(
             "Increase {range} or change the circuit so the value stays inside the meter range."
@@ -498,13 +491,11 @@ fn rating_issue(
         "exceeds_component_rating",
         format!("/nodes/{index}/props/{property}"),
         format!(
-            "{} '{}' reaches about {} {}, above its {} {} rating.",
+            "{} '{}' reaches about {}, above its {} rating.",
             what,
             node.id,
-            text(actual),
-            unit,
-            text(limit),
-            unit
+            engineering_text(actual, unit),
+            engineering_text(limit, unit)
         ),
         fix,
     )
@@ -591,13 +582,11 @@ fn reading_issue(
         "incorrect_reading",
         format!("/nodes/{index}/props/{key}"),
         format!(
-            "{} '{}' reads {} {}, but the nominal ideal circuit gives {} {}.",
+            "{} '{}' reads {}, but the nominal ideal circuit gives {}.",
             meter,
             node.id,
-            text(reading),
-            unit,
-            text(expected),
-            unit
+            engineering_text(reading, unit),
+            engineering_text(expected, unit)
         ),
         format!(
             "Update {key} or the component values. The calculation uses nominal values, ideal wires and DC steady state."

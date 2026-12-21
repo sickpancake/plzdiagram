@@ -376,7 +376,7 @@ pub fn draw_with_options(
     let [left, _, right, mut baseline] = bounds.0.unwrap_or_default();
     let center = (left + right) / 2.;
     let title = layout.spec.title.as_deref().filter(|_| options.show_title);
-    let legend_text = if highest_potential > 1e-9 {
+    let legend_text = if highest_potential > 0.0 {
         Some(format!(
             "Wire color: 0 V black · {} orange · {} red",
             engineering_text(highest_potential / 2.0, "V"),
@@ -439,7 +439,7 @@ pub fn draw_with_options(
 }
 
 fn potential_color(voltage: f64, highest: f64) -> String {
-    if voltage <= 1e-9 || highest <= 1e-9 {
+    if voltage <= 0.0 || highest <= 0.0 {
         return "#202020".into();
     }
     let ratio = (voltage / highest).clamp(0.0, 1.0);
@@ -460,10 +460,6 @@ fn potential_color(voltage: f64, highest: f64) -> String {
         )
     };
     format!("#{red:02x}{green:02x}{blue:02x}")
-}
-
-fn close_to_reading(actual: f64, reading: f64) -> bool {
-    (actual - reading).abs() <= 1e-9 * actual.abs().max(1.0)
 }
 
 fn measurement_summary(
@@ -500,7 +496,7 @@ fn measurement_summary(
             .props
             .get(key)
             .and_then(|reading| reading.as_f64())
-            .is_some_and(|reading| close_to_reading(nominal, reading))
+            .is_some_and(|reading| super::physics::close(nominal, reading))
         {
             return String::new();
         }
@@ -563,7 +559,7 @@ fn current_arrow(
     current_a: f64,
     bounds: &mut Bounds,
 ) -> String {
-    if !current_a.is_finite() || current_a.abs() < 1e-12 {
+    if !current_a.is_finite() || current_a == 0.0 {
         return String::new();
     }
     let Some(part) = CATALOG.iter().find(|part| part.kind == node.kind) else {
