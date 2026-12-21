@@ -5,15 +5,19 @@ use std::sync::LazyLock;
 
 use plzdiagram_core::{Component, DiagramSpec};
 
-use crate::Builtin;
 use crate::input::{closest_kind, issue, valid_id};
+use crate::{Builtin, Engine};
 
 pub mod layout;
 pub mod svg;
 
-pub const DOMAIN: Builtin = Builtin {
+pub const DOMAIN: Builtin = ENGINE.builtin();
+
+static ENGINE: Engine = Engine {
     id: "flowchart",
-    engine: None,
+    catalog: &CATALOG,
+    checks: validate,
+    layout: layout::layout,
 };
 
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
