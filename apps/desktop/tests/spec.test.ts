@@ -25,6 +25,17 @@ test("parseSpec rejects missing or malformed node and edge arrays", () => {
   assert.equal(parseSpec('{"domain":"electrical","nodes":[],"edges":{}}'), undefined);
 });
 
+test("parseSpec rejects malformed fields the GUI reads", () => {
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[{}]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[{"id":"R1"}]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","title":3,"nodes":[]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[],"edges":[{}]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[{"id":"R1","type":"resistor","props":null}]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[{"id":"R1","type":"resistor","label":3}]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[],"edges":[{"from":"B1.positive","to":3}]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[{"id":"R1","type":"resistor","props":{}}],"edges":[]}')?.domain, "electrical");
+});
+
 test("formatSpec pretty prints without changing the document", () => {
   const formatted = formatSpec(source);
   assert.ok(formatted?.startsWith('{\n  "domain": "electrical"'));

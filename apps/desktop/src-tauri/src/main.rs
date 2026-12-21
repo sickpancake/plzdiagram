@@ -311,10 +311,8 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
                         .get(part.index)
                         .filter(|node| node.kind == "battery");
                     if let Some(node) = battery
-                        && let Some(source_voltage) = node
-                            .props
-                            .get("voltage_v")
-                            .and_then(|value| value.as_f64())
+                        && let Some(source_voltage) =
+                            node.props.get("voltage_v").and_then(|value| value.as_f64())
                     {
                         let current = current.abs();
                         let internal = node

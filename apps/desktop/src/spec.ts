@@ -105,15 +105,40 @@ export function issueRange(source: string, pointer: string): TextRange | undefin
 export function parseSpec(source: string): DiagramSpec | undefined {
   try {
     const value = JSON.parse(source) as unknown;
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    const isObject = (item: unknown): item is Record<string, unknown> =>
+      typeof item === "object" && item !== null && !Array.isArray(item);
+    const optionalText = (item: unknown) =>
+      item === undefined || item === null || typeof item === "string";
+    if (!isObject(value) || typeof value.domain !== "string" || !optionalText(value.title)) {
       return undefined;
     }
-    const spec = value as Record<string, unknown>;
-    const objectItems = (items: unknown[]) =>
-      items.every((item) => typeof item === "object" && item !== null && !Array.isArray(item));
-    if (!Array.isArray(spec.nodes) || !objectItems(spec.nodes)) return undefined;
-    if (spec.edges !== undefined && !Array.isArray(spec.edges)) return undefined;
-    return value as DiagramSpec;
+    if (
+      !Array.isArray(value.nodes) ||
+      !value.nodes.every(
+        (node) =>
+          isObject(node) &&
+          typeof node.id === "string" &&
+          typeof node.type === "string" &&
+          optionalText(node.label) &&
+          (node.props === undefined || isObject(node.props)),
+      )
+    ) {
+      return undefined;
+    }
+    if (
+      value.edges !== undefined &&
+      (!Array.isArray(value.edges) ||
+        !value.edges.every(
+          (edge) =>
+            isObject(edge) &&
+            typeof edge.from === "string" &&
+            typeof edge.to === "string" &&
+            optionalText(edge.label),
+        ))
+    ) {
+      return undefined;
+    }
+    return value as unknown as DiagramSpec;
   } catch {
     return undefined;
   }
