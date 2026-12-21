@@ -4,6 +4,7 @@ import {
   adjacentNodeId,
   adjacentWireIndex,
   circuitSummaryText,
+  documentNeedsReplacementGuard,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -78,6 +79,12 @@ test("insertSeriesPart splices a two-pin part into an existing wire", () => {
   );
   assert.deepEqual(result?.spec.nodes[1]?.props, { resistance_ohm: 1000, power_w: 0.25 });
   assert.equal(spec.edges?.length, 1);
+});
+
+test("insertSeriesPart adds an ammeter without a false zero reading", () => {
+  const result = insertSeriesPart(spec, "B1", "ammeter", catalog);
+  assert.equal(result?.id, "A1");
+  assert.deepEqual(result?.spec.nodes[1]?.props, { mode: "dc" });
 });
 
 test("insertSeriesPart keeps diode polarity on a load's input side", () => {
@@ -214,7 +221,6 @@ test("insertParallelPart wires a voltmeter across the selected part", () => {
   assert.equal(result?.id, "V1");
   assert.deepEqual(result?.spec.nodes.at(-1)?.props, {
     mode: "dc",
-    reading_v: 0,
     across: ["R1"],
   });
   assert.deepEqual(result?.spec.edges?.slice(-2), [
@@ -515,6 +521,16 @@ test("specDropPath chooses the first dropped JSON file", () => {
   assert.equal(specDropPath(["notes.txt"]), undefined);
 });
 
+test("documentNeedsReplacementGuard protects only unsaved work", () => {
+  const template = '{"domain":"electrical","nodes":[]}';
+  assert.equal(documentNeedsReplacementGuard(template, undefined, [template]), false);
+  assert.equal(documentNeedsReplacementGuard(`${template}\n`, undefined, [template]), true);
+  assert.equal(documentNeedsReplacementGuard("edited", undefined, [template]), true);
+  assert.equal(documentNeedsReplacementGuard("saved", "saved", []), false);
+  assert.equal(documentNeedsReplacementGuard("edited", "saved", []), true);
+  assert.equal(documentNeedsReplacementGuard("  \n", undefined, []), false);
+});
+
 test("circuitSummaryText describes the solved circuit in plain text", () => {
   const loaded: DiagramSpec = {
     domain: "electrical",
@@ -538,8 +554,8 @@ test("circuitSummaryText describes the solved circuit in plain text", () => {
       ],
       wireVoltages: [8.1, 0],
       loadResistanceOhm: 450,
-      suppliedPowerW: 0.1458,
-      absorbedPowerW: 0.1458,
+      suppliedPowerW: 0.162,
+      absorbedPowerW: 0.162,
     },
     catalog,
   );
@@ -547,7 +563,7 @@ test("circuitSummaryText describes the solved circuit in plain text", () => {
     summary,
     [
       "Loaded battery",
-      "Circuit: equivalent load 450 Ω; supplied 146 mW; absorbed 146 mW",
+      "Circuit: equivalent load 450 Ω; supplied 162 mW; absorbed 162 mW",
       "Ohm's law: 8.1 V / 450 Ω = 18 mA",
       "Components:",
       "- B1 battery: ideal source 9 V; terminal 8.1 V; supplies 18 mA; power 146 mW; pins positive 8.1 V, negative 0 V",
@@ -628,6 +644,16 @@ test("measurementText scales electrical units", () => {
   assert.equal(measurementText(2000, "Ω"), "2 kΩ");
   assert.equal(measurementText(1_200_000, "Ω"), "1.2 MΩ");
   assert.equal(measurementText(-9, "V"), "-9 V");
+});
+
+test("measurementText scales nano and pico unit boundaries", () => {
+  assert.equal(measurementText(0.001, "F"), "1 mF");
+  assert.equal(measurementText(0.000001, "F"), "1 µF");
+  assert.equal(measurementText(0.000000001, "F"), "1 nF");
+  assert.equal(measurementText(0.000000000001, "F"), "1 pF");
+  assert.equal(measurementText(470e-12, "F"), "470 pF");
+  assert.equal(measurementText(4.7e-10, "F"), "470 pF");
+  assert.equal(measurementText(2.2e-9, "H"), "2.2 nH");
 });
 
 test("propertyDisplayName uses words and electrical units", () => {

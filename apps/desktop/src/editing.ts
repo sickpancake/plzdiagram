@@ -53,6 +53,15 @@ export function specDropPath(paths: readonly string[]): string | undefined {
   return paths.find((path) => path.toLowerCase().endsWith(".json"));
 }
 
+export function documentNeedsReplacementGuard(
+  source: string,
+  savedSource: string | undefined,
+  templateSources: readonly string[],
+): boolean {
+  if (savedSource !== undefined) return source !== savedSource;
+  return source.trim().length > 0 && !templateSources.includes(source);
+}
+
 export function circuitSummaryText(
   spec: DiagramSpec,
   point: OperatingPointValues,
@@ -228,16 +237,23 @@ export function steadyStateExplanation(type: string): string | undefined {
 
 export function measurementText(value: number, unit: string): string {
   const magnitude = Math.abs(value);
+  if (magnitude > 0 && magnitude < 1e-12) return `${value.toExponential()} ${unit}`;
   const [scaled, prefix] =
-    magnitude >= 1_000_000
-      ? [value / 1_000_000, "M"]
-      : magnitude >= 1_000
-        ? [value / 1_000, "k"]
-        : magnitude > 0 && magnitude < 0.001
-          ? [value * 1_000_000, "µ"]
-          : magnitude > 0 && magnitude < 1
-            ? [value * 1_000, "m"]
-            : [value, ""];
+    magnitude >= 1e6
+      ? [value / 1e6, "M"]
+      : magnitude >= 1e3
+        ? [value / 1e3, "k"]
+        : magnitude >= 1
+          ? [value, ""]
+          : magnitude >= 1e-3
+            ? [value / 1e-3, "m"]
+            : magnitude >= 1e-6
+              ? [value / 1e-6, "µ"]
+              : magnitude >= 1e-9
+                ? [value / 1e-9, "n"]
+                : magnitude > 0
+                  ? [value / 1e-12, "p"]
+                  : [value, ""];
   const digits = Math.abs(scaled) >= 100 ? 0 : Math.abs(scaled) >= 10 ? 1 : 2;
   const text = scaled
     .toFixed(digits)
@@ -283,8 +299,8 @@ const INSERTION_PROPS: Record<string, Record<string, unknown>> = {
   lamp: { voltage_v: 6, power_w: 3, resistance_ohm: 12 },
   led: { color: "red", forward_voltage_v: 2, current_a: 0.02 },
   diode: { forward_voltage_v: 0.7, rated_current_a: 1 },
-  ammeter: { mode: "dc", reading_a: 0 },
-  voltmeter: { mode: "dc", reading_v: 0 },
+  ammeter: { mode: "dc" },
+  voltmeter: { mode: "dc" },
   ground: { symbol: "earth" },
 };
 

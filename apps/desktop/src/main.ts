@@ -27,6 +27,7 @@ import {
   adjacentNodeId,
   adjacentWireIndex,
   circuitSummaryText,
+  documentNeedsReplacementGuard,
   duplicateParallelPart,
   insertGround,
   insertParallelPart,
@@ -184,6 +185,17 @@ root.innerHTML = `
         </section>
       </aside>
     </div>
+    <div id="unsaved-dialog" class="dialog-backdrop" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
+        <h2 id="unsaved-title">Save this unsaved circuit?</h2>
+        <p>The current circuit has unsaved changes. Replacing it will discard any edits that are not saved.</p>
+        <div class="dialog-actions">
+          <button id="unsaved-save" class="primary" type="button">Save</button>
+          <button id="unsaved-discard" type="button">Discard</button>
+          <button id="unsaved-cancel" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
   </div>
 `;
 
@@ -234,6 +246,10 @@ const emptyState = element<HTMLElement>("#empty-state");
 const issueCount = element<HTMLElement>("#issue-count");
 const issuesElement = element<HTMLElement>("#issues");
 const inspector = element<HTMLElement>("#inspector");
+const unsavedDialog = element<HTMLElement>("#unsaved-dialog");
+const unsavedSaveButton = element<HTMLButtonElement>("#unsaved-save");
+const unsavedDiscardButton = element<HTMLButtonElement>("#unsaved-discard");
+const unsavedCancelButton = element<HTMLButtonElement>("#unsaved-cancel");
 
 let catalog: CatalogPart[] = [];
 let examples: Example[] = [];
@@ -381,6 +397,43 @@ function commitDocument(source: string) {
   updateHistoryButtons();
 }
 
+type UnsavedChoice = "save" | "discard" | "cancel";
+let resolveUnsavedChoice: ((choice: UnsavedChoice) => void) | undefined;
+
+function starterDocumentSource() {
+  return `${JSON.stringify(starterSpec(), null, 2)}\n`;
+}
+
+function replacementNeedsGuard() {
+  return documentNeedsReplacementGuard(editor.value, savedFileSource, [
+    ...examples.map((example) => example.source),
+    starterDocumentSource(),
+  ]);
+}
+
+function settleUnsavedChoice(choice: UnsavedChoice) {
+  resolveUnsavedChoice?.(choice);
+  resolveUnsavedChoice = undefined;
+  unsavedDialog.hidden = true;
+}
+
+async function confirmDocumentReplacement() {
+  if (!replacementNeedsGuard()) return true;
+  if (resolveUnsavedChoice) return false;
+  unsavedDialog.hidden = false;
+  unsavedSaveButton.focus();
+  const choice = await new Promise<UnsavedChoice>((resolve) => {
+    resolveUnsavedChoice = resolve;
+  });
+  if (choice === "cancel") return false;
+  if (choice === "discard") return true;
+  return saveDocumentFile();
+}
+
+unsavedSaveButton.addEventListener("click", () => settleUnsavedChoice("save"));
+unsavedDiscardButton.addEventListener("click", () => settleUnsavedChoice("discard"));
+unsavedCancelButton.addEventListener("click", () => settleUnsavedChoice("cancel"));
+
 function dropMissingSelection() {
   if (selectedNode && (!latestSpec || !findNode(latestSpec, selectedNode))) {
     selectedNode = undefined;
@@ -501,7 +554,7 @@ function addHitTargets(svg: SVGSVGElement) {
     part.insertBefore(hit, part.firstChild);
   }
 
-  const wires = [...svg.querySelectorAll<SVGPolylineElement>("polyline")];
+  const wires = [...svg.querySelectorAll<SVGPolylineElement>(".wires > polyline")];
   for (const [index, wire] of wires.entries()) {
     wire.dataset.wire = String(index);
     const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
@@ -955,7 +1008,7 @@ function circuitOperatingSection(): string {
           <dt>Absorbed</dt><dd>${measurementText(latestOperatingPoint.absorbedPowerW, "W")}</dd>
         </dl>
         ${calculation ? `<p class="circuit-formula">${escapeHtml(calculation)}</p>` : ""}
-        <p class="muted-text">Ideal linear steady state; equivalent load excludes battery internal resistance</p>
+        <p class="muted-text">Ideal linear steady state; equivalent load excludes battery internal resistance, whose loss is included in absorbed power</p>
       </section>`;
   }
   const reason =
@@ -1226,16 +1279,22 @@ async function refresh() {
 function revertDocument() {
   if (!documentPath || savedFileSource === undefined || editor.value === savedFileSource) return;
   selectedNode = undefined;
+  selectedWire = undefined;
   autoFit = true;
   commitDocument(savedFileSource);
   showToast(`Reverted to ${pathFilename(documentPath)}`);
 }
 
-function loadExample(id: string) {
+async function loadExample(id: string) {
   const example = examples.find((item) => item.id === id);
   if (!example) return;
+  if (!(await confirmDocumentReplacement())) {
+    updateDocumentState();
+    return;
+  }
   setLinkedFile(undefined, undefined);
   selectedNode = undefined;
+  selectedWire = undefined;
   autoFit = true;
   commitDocument(example.source);
   // Native selects regain focus after the picker closes.
@@ -1247,9 +1306,11 @@ function replaceDocument(spec: DiagramSpec) {
 }
 
 
-function newStarterCircuit() {
+async function newStarterCircuit() {
+  if (!(await confirmDocumentReplacement())) return;
   setLinkedFile(undefined, undefined);
   selectedNode = "R1";
+  selectedWire = undefined;
   autoFit = true;
   replaceDocument(starterSpec());
   showToast("New starter circuit — Undo restores the previous document");
@@ -1421,6 +1482,7 @@ function pathFilename(path: string) {
 function useOpenedSpec(opened: SpecFile) {
   setLinkedFile(opened.path, opened.source);
   selectedNode = undefined;
+  selectedWire = undefined;
   autoFit = true;
   commitDocument(opened.source);
   showToast(`Opened ${pathFilename(opened.path)}`);
@@ -1429,7 +1491,7 @@ function useOpenedSpec(opened: SpecFile) {
 async function openDocumentFile() {
   try {
     const opened = await openSpecFile();
-    if (opened) useOpenedSpec(opened);
+    if (opened && (await confirmDocumentReplacement())) useOpenedSpec(opened);
   } catch (error) {
     showToast(commandError(error).message);
   }
@@ -1437,7 +1499,8 @@ async function openDocumentFile() {
 
 async function openDroppedSpec(path: string) {
   try {
-    useOpenedSpec(await openSpecPath(path));
+    const opened = await openSpecPath(path);
+    if (await confirmDocumentReplacement()) useOpenedSpec(opened);
   } catch (error) {
     showToast(commandError(error).message);
   }
@@ -1446,13 +1509,15 @@ async function openDroppedSpec(path: string) {
 async function saveDocumentFile(saveAs = false) {
   try {
     const path = await saveSpecFile(editor.value, saveAs ? undefined : documentPath);
-    if (!path) return;
+    if (!path) return false;
     setLinkedFile(path, editor.value);
     saveDocument();
     updateDocumentState();
     showToast(`Spec saved as ${pathFilename(path)}`);
+    return true;
   } catch (error) {
     showToast(commandError(error).message);
+    return false;
   }
 }
 
@@ -1517,6 +1582,7 @@ async function boot() {
     } else if (examples[0]) {
       exampleSelect.value = examples[0].id;
       selectedNode = undefined;
+      selectedWire = undefined;
       autoFit = true;
       writeDocument(examples[0].source);
     }
@@ -1549,7 +1615,7 @@ saveAsButton.addEventListener("click", () => void saveDocumentFile(true));
 revertButton.addEventListener("click", revertDocument);
 undoButton.addEventListener("click", undoDocument);
 redoButton.addEventListener("click", redoDocument);
-exampleSelect.addEventListener("change", () => loadExample(exampleSelect.value));
+exampleSelect.addEventListener("change", () => void loadExample(exampleSelect.value));
 insertMode.addEventListener("change", updateInsertState);
 addPartButton.addEventListener("click", insertPart);
 inspector.addEventListener("click", (event) => {
@@ -1666,6 +1732,12 @@ window.addEventListener("resize", () => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (!unsavedDialog.hidden && event.key === "Escape") {
+    event.preventDefault();
+    settleUnsavedChoice("cancel");
+    return;
+  }
+  if (!unsavedDialog.hidden) return;
   const editingText =
     event.target instanceof HTMLElement &&
     (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable);

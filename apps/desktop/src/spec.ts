@@ -108,6 +108,11 @@ export function parseSpec(source: string): DiagramSpec | undefined {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return undefined;
     }
+    const spec = value as Record<string, unknown>;
+    const objectItems = (items: unknown[]) =>
+      items.every((item) => typeof item === "object" && item !== null && !Array.isArray(item));
+    if (!Array.isArray(spec.nodes) || !objectItems(spec.nodes)) return undefined;
+    if (spec.edges !== undefined && !Array.isArray(spec.edges)) return undefined;
     return value as DiagramSpec;
   } catch {
     return undefined;

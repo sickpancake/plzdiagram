@@ -17,6 +17,14 @@ test("parseSpec accepts objects and rejects malformed input", () => {
   assert.equal(parseSpec("[]"), undefined);
 });
 
+test("parseSpec rejects missing or malformed node and edge arrays", () => {
+  assert.equal(parseSpec("{}"), undefined);
+  assert.equal(parseSpec('{"domain":"electrical"}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":{}}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[null]}'), undefined);
+  assert.equal(parseSpec('{"domain":"electrical","nodes":[],"edges":{}}'), undefined);
+});
+
 test("formatSpec pretty prints without changing the document", () => {
   const formatted = formatSpec(source);
   assert.ok(formatted?.startsWith('{\n  "domain": "electrical"'));
