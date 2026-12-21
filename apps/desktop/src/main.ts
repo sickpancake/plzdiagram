@@ -46,9 +46,11 @@ import {
   replacePartKind,
   rotatePart,
   specDropPath,
+  starterFlowchartSpec,
   starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
+  updateNodeKind,
   updateSpecTitle,
   wirePotentialText,
 } from "./editing";
@@ -76,12 +78,12 @@ root.innerHTML = `
     <header class="topbar">
       <div class="chrome-row">
         <div class="document-tab"><span id="document-tab-title">Untitled circuit</span></div>
-        <span class="chrome-meta">Circuit design</span>
+        <span id="domain-label" class="chrome-meta">Circuit design</span>
       </div>
       <div class="ribbon-row">
         <div class="ribbon-tabs" aria-hidden="true">
           <span>DESIGN</span>
-          <span class="active">CIRCUIT</span>
+          <span id="domain-tab" class="active">CIRCUIT</span>
           <span>TOOLS</span>
         </div>
         <div class="ribbon-controls">
@@ -118,7 +120,7 @@ root.innerHTML = `
           <span class="editor-language">JSON</span>
         </div>
         <div class="editor-toolbar" aria-label="Document actions">
-          <button id="new-button" type="button" title="Start a simple editable series circuit">New</button>
+          <button id="new-button" type="button" title="Start a simple editable diagram">New</button>
           <button id="open-button" type="button" title="Open a spec file (Ctrl/⌘+O)">Open</button>
           <button id="save-button" type="button" title="Save to the linked file (Ctrl/⌘+S)">Save</button>
           <button id="save-as-button" type="button" title="Choose a spec file (Ctrl/⌘+Shift+S)">Save as</button>
@@ -155,7 +157,7 @@ root.innerHTML = `
           <div id="stage" class="stage"></div>
           <div id="empty-state" class="empty-state">
             <strong>No drawing yet</strong>
-            <span>Fix the issues, render a valid circuit, or drop a spec JSON file here.</span>
+            <span id="empty-state-copy">Fix the issues, render a valid circuit, or drop a spec JSON file here.</span>
           </div>
           <div id="toast" class="toast" role="status" hidden></div>
         </div>
@@ -187,8 +189,8 @@ root.innerHTML = `
     </div>
     <div id="unsaved-dialog" class="dialog-backdrop" hidden>
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
-        <h2 id="unsaved-title">Save this unsaved circuit?</h2>
-        <p>The current circuit has unsaved changes. Replacing it will discard any edits that are not saved.</p>
+        <h2 id="unsaved-title">Save this unsaved diagram?</h2>
+        <p>The current diagram has unsaved changes. Replacing it will discard any edits that are not saved.</p>
         <div class="dialog-actions">
           <button id="unsaved-save" class="primary" type="button">Save</button>
           <button id="unsaved-discard" type="button">Discard</button>
@@ -228,6 +230,11 @@ const cursorPosition = element<HTMLElement>("#cursor-position");
 const documentState = element<HTMLElement>("#document-state");
 const documentFile = element<HTMLElement>("#document-file");
 const documentTabTitle = element<HTMLElement>("#document-tab-title");
+const domainLabel = element<HTMLElement>("#domain-label");
+const domainTab = element<HTMLElement>("#domain-tab");
+const previewHeading = element<HTMLElement>("#preview-heading");
+const previewSubtitle = element<HTMLElement>("#preview-subtitle");
+const emptyStateCopy = element<HTMLElement>("#empty-state-copy");
 const statusPill = element<HTMLElement>("#status-pill");
 const zoomOut = element<HTMLButtonElement>("#zoom-out");
 const zoomIn = element<HTMLButtonElement>("#zoom-in");
@@ -400,14 +407,15 @@ function commitDocument(source: string) {
 type UnsavedChoice = "save" | "discard" | "cancel";
 let resolveUnsavedChoice: ((choice: UnsavedChoice) => void) | undefined;
 
-function starterDocumentSource() {
-  return `${JSON.stringify(starterSpec(), null, 2)}\n`;
+function starterDocumentSource(spec: DiagramSpec = starterSpec()) {
+  return `${JSON.stringify(spec, null, 2)}\n`;
 }
 
 function replacementNeedsGuard() {
   return documentNeedsReplacementGuard(editor.value, savedFileSource, [
     ...examples.map((example) => example.source),
     starterDocumentSource(),
+    starterDocumentSource(starterFlowchartSpec()),
   ]);
 }
 
@@ -464,9 +472,23 @@ function redoDocument() {
 function updateDocumentState() {
   latestSpec = parseSpec(editor.value);
   specCounts.textContent = counts(latestSpec);
+  const flowchart = latestSpec?.domain === "flowchart";
+  const circuit = latestSpec?.domain === "electrical";
+  const noun = flowchart ? "flowchart" : "circuit";
+  domainLabel.textContent = flowchart ? "Flowchart design" : "Circuit design";
+  domainTab.textContent = flowchart ? "FLOWCHART" : "CIRCUIT";
+  previewHeading.textContent = flowchart ? "Flowchart preview" : "Circuit preview";
+  previewSubtitle.textContent = flowchart
+    ? "Click nodes to inspect or edit them"
+    : "Click parts to edit or wires for their potential";
+  emptyStateCopy.textContent = flowchart
+    ? "Fix the issues, render a valid flowchart, or drop a spec JSON file here."
+    : "Fix the issues, render a valid circuit, or drop a spec JSON file here.";
+  measurementsButton.hidden = !circuit;
+  copySummaryButton.hidden = !circuit;
   const tabTitle = documentPath
     ? pathFilename(documentPath)
-    : (latestSpec?.title?.trim() || "Untitled circuit");
+    : (latestSpec?.title?.trim() || `Untitled ${noun}`);
   documentTabTitle.textContent = tabTitle;
   documentTabTitle.title = tabTitle;
   if (!latestSpec) {
@@ -803,6 +825,17 @@ function insertableParts(): CatalogPart[] {
 }
 
 function updateInsertState() {
+  const electrical = latestSpec?.domain === "electrical";
+  for (const control of [partSelect, insertMode, insertPin, addPartButton]) {
+    control.hidden = !electrical;
+  }
+  if (!electrical) {
+    addPartButton.disabled = true;
+    insertPin.disabled = true;
+    return;
+  }
+  partSelect.disabled = false;
+  insertMode.disabled = false;
   const insertable = insertableParts();
   const kindSignature = insertable.map((part) => part.kind).join("\0");
   if (partSelect.dataset.kinds !== kindSignature) {
@@ -865,7 +898,9 @@ function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): strin
   const part = catalog.find((item) => item.kind === node.type);
   const props = (node.props ?? {}) as Record<string, unknown>;
   if (!part) {
-    return `<pre>${escapeHtml(displayJson(node.props))}</pre>`;
+    return Object.keys(props).length
+      ? `<pre>${escapeHtml(displayJson(node.props))}</pre>`
+      : "<p class=\"muted-text\">No editable properties.</p>";
   }
   const fields = part.properties
     .map(
@@ -1031,7 +1066,7 @@ function documentSection(): string {
       <h2>Document</h2>
       <label class="property-field">
         <span>Title</span>
-        <input data-document-title value="${escapeHtml(title)}" placeholder="Untitled circuit" />
+        <input data-document-title value="${escapeHtml(title)}" placeholder="Untitled ${latestSpec.domain === "flowchart" ? "flowchart" : "circuit"}" />
       </label>
       <label class="check-field">
         <input type="checkbox" data-drawing-option="title" ${showTitle ? "checked" : ""} />
@@ -1059,7 +1094,8 @@ function componentPicker(): string {
       </button>`;
     })
     .join("");
-  return `<div class="component-list" aria-label="Components">${buttons}</div>`;
+  const label = latestSpec.domain === "flowchart" ? "Nodes" : "Components";
+  return `<div class="component-list" aria-label="${label}">${buttons}</div>`;
 }
 
 
@@ -1091,14 +1127,15 @@ function wireInspectorContent(index: number): string {
 }
 
 function shortcutSection(): string {
+  const electrical = latestSpec?.domain === "electrical";
   return `
     <details class="shortcut-help">
       <summary>Keyboard shortcuts</summary>
       <dl>
-        <dt>←/→</dt><dd>Select parts</dd>
-        <dt>W / V / C</dt><dd>Wires / values / copy summary</dd>
-        <dt>R / D</dt><dd>Rotate / duplicate</dd>
-        <dt>Delete</dt><dd>Delete part</dd>
+        <dt>←/→</dt><dd>Select ${electrical ? "parts" : "nodes"}</dd>
+        ${electrical ? "<dt>W / V / C</dt><dd>Wires / values / copy summary</dd>" : ""}
+        ${electrical ? "<dt>R / D</dt><dd>Rotate / duplicate</dd>" : ""}
+        ${electrical ? "<dt>Delete</dt><dd>Delete part</dd>" : ""}
         <dt>+ / − / 0</dt><dd>Zoom / fit</dd>
         <dt>Ctrl/⌘+B</dt><dd>JSON editor</dd>
         <dt>Ctrl/⌘+O/S</dt><dd>Open / save</dd>
@@ -1125,8 +1162,8 @@ function renderInspector() {
       "empty",
       `
       <div class="inspector-empty">
-        <strong>Select a component</strong>
-        <span>Click a symbol in the preview or choose one below.</span>
+        <strong>Select a ${latestSpec?.domain === "flowchart" ? "node" : "component"}</strong>
+        <span>Click a ${latestSpec?.domain === "flowchart" ? "node" : "symbol"} in the preview or choose one below.</span>
       </div>
       ${circuitOperatingSection()}
       ${componentPicker()}
@@ -1170,6 +1207,13 @@ function renderInspector() {
   }
 
   const replaceable = branchParts().some((part) => part.kind === node.type);
+  const flowchart = latestSpec?.domain === "flowchart";
+  const flowchartTypes = catalog
+    .filter((part) => part.domain === "flowchart")
+    .map((part) => part.kind);
+  const editableFlowchartTypes = flowchartTypes.includes(node.type)
+    ? flowchartTypes
+    : [node.type, ...flowchartTypes];
   const typeControl = replaceable
     ? `<label class="type-field">
         <span>Type</span>
@@ -1182,7 +1226,19 @@ function renderInspector() {
             .join("")}
         </select>
       </label>`
-    : `<span class="component-type">${escapeHtml(node.type)}</span>`;
+    : flowchart
+      ? `<label class="type-field">
+          <span>Type</span>
+          <select data-edit="kind">
+            ${editableFlowchartTypes
+              .map(
+                (kind) =>
+                  `<option value="${escapeHtml(kind)}"${kind === node.type ? " selected" : ""}>${escapeHtml(kind)}</option>`,
+              )
+              .join("")}
+          </select>
+        </label>`
+      : `<span class="component-type">${escapeHtml(node.type)}</span>`;
 
   setInspectorContent(
     `part:${selectedNode}`,
@@ -1237,11 +1293,12 @@ async function refresh() {
   updateDocumentState();
   setStatus("Rendering", "working");
 
+  const electrical = latestSpec?.domain === "electrical";
   const [validation, svg, layout, operating] = await Promise.allSettled([
     validateSpec(source),
     renderSvg(source, drawingOptions()),
     resolveLayout(source),
-    operatingPoint(source),
+    electrical ? operatingPoint(source) : Promise.resolve(undefined),
   ]);
   if (revision !== renderRevision) return;
 
@@ -1307,14 +1364,15 @@ function replaceDocument(spec: DiagramSpec) {
 }
 
 
-async function newStarterCircuit() {
+async function newStarterDiagram() {
   if (!(await confirmDocumentReplacement())) return;
+  const flowchart = latestSpec?.domain === "flowchart";
   setLinkedFile(undefined, undefined);
-  selectedNode = "R1";
+  selectedNode = flowchart ? "work" : "R1";
   selectedWire = undefined;
   autoFit = true;
-  replaceDocument(starterSpec());
-  showToast("New starter circuit — Undo restores the previous document");
+  replaceDocument(flowchart ? starterFlowchartSpec() : starterSpec());
+  showToast(`New starter ${flowchart ? "flowchart" : "circuit"} — Undo restores the previous document`);
 }
 
 function insertPart() {
@@ -1411,6 +1469,10 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   const props = { ...((node.props ?? {}) as Record<string, unknown>) };
   let label = node.label ?? undefined;
   if (target.dataset.edit === "kind") {
+    if (latestSpec.domain === "flowchart") {
+      replaceDocument(updateNodeKind(latestSpec, selectedNode, target.value));
+      return;
+    }
     const updated = replacePartKind(latestSpec, selectedNode, target.value, catalog);
     if (!updated) {
       setStatus("Cannot replace this part", "error");
@@ -1609,7 +1671,7 @@ editor.addEventListener("keyup", updateCursor);
 editor.addEventListener("click", updateCursor);
 editor.addEventListener("select", updateCursor);
 
-newButton.addEventListener("click", newStarterCircuit);
+newButton.addEventListener("click", newStarterDiagram);
 openButton.addEventListener("click", () => void openDocumentFile());
 saveButton.addEventListener("click", () => void saveDocumentFile());
 saveAsButton.addEventListener("click", () => void saveDocumentFile(true));
@@ -1743,18 +1805,19 @@ window.addEventListener("keydown", (event) => {
     event.target instanceof HTMLElement &&
     (["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.isContentEditable);
   const key = event.key.toLowerCase();
+  const electrical = latestSpec?.domain === "electrical";
   if (!editingText && !event.metaKey && !event.ctrlKey && !event.altKey) {
-    if (key === "delete" || key === "backspace") {
+    if (electrical && (key === "delete" || key === "backspace")) {
       event.preventDefault();
       deleteSelectedPart();
       return;
     }
-    if (key === "r") {
+    if (electrical && key === "r") {
       event.preventDefault();
       rotateSelectedPart();
       return;
     }
-    if (key === "d") {
+    if (electrical && key === "d") {
       event.preventDefault();
       duplicateSelectedPart();
       return;
@@ -1773,18 +1836,18 @@ window.addEventListener("keydown", (event) => {
       selectAdjacentPart(-1);
       return;
     }
-    if (key === "w") {
+    if (electrical && key === "w") {
       event.preventDefault();
       const index = adjacentWireIndex(latestSpec?.edges?.length ?? 0, selectedWire, event.shiftKey ? -1 : 1);
       if (index !== undefined) selectWire(index);
       return;
     }
-    if (key === "v") {
+    if (electrical && key === "v") {
       event.preventDefault();
       setMeasurementsVisible(!showMeasurements);
       return;
     }
-    if (key === "c") {
+    if (electrical && key === "c") {
       event.preventDefault();
       void copyCircuitSummary();
       return;

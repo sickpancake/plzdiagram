@@ -11,7 +11,9 @@ use std::{collections::BTreeMap, fmt::Write};
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, Placement, ResolvedLayout};
 
 use super::{CATALOG, LABEL_FONT, LABEL_GAP as GAP, engineering_text, label_width};
-use crate::svg::{Canvas, num};
+use crate::svg::{Canvas, check_xml, escape, num};
+
+pub use crate::svg::DrawingOptions;
 
 type Point = [f64; 2];
 
@@ -164,33 +166,6 @@ fn junctions(routes: &[Vec<Point>]) -> Vec<Point> {
         .collect()
 }
 
-fn check_xml(text: &str, path: String) -> Result<(), Issue> {
-    if let Some(c) = text.chars().find(|&c| !matches!(c, '\t' | '\n' | '\r' | ' '..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}')) {
-        return Err(Issue {
-            code: "invalid_xml_character",
-            path,
-            message: format!("SVG cannot contain the character U+{:04X}.", c as u32),
-            hint: "Remove this character or replace it with a space before exporting.".into(),
-        });
-    }
-    Ok(())
-}
-
-fn escape(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&apos;"),
-            _ => escaped.push(c),
-        }
-    }
-    escaped
-}
-
 fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
     let [x, y, w, h] = [x0, y0, x1 - x0, y1 - y0].map(num);
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}"/>"#)
@@ -199,21 +174,6 @@ fn rect([x0, y0]: Point, [x1, y1]: Point) -> String {
 /// Draw the resolved scene, with optional additional page margins in CSS pixels.
 pub fn draw(layout: &ResolvedLayout, canvas: &Canvas, margin: f64) -> Result<String, Issue> {
     draw_with_options(layout, canvas, margin, DrawingOptions::default())
-}
-
-/// Optional text beneath the diagram. Leave both unset for a bare circuit.
-#[derive(Default, Clone, Copy, Debug, PartialEq)]
-pub struct DrawingOptions<'a> {
-    /// Display the title from the input spec, if present.
-    pub show_title: bool,
-    /// A separate single-line explanation beneath the title.
-    pub caption: Option<&'a str>,
-    /// Use wider strokes and an opaque black/white palette.
-    pub high_contrast: bool,
-    /// Increase label and footer text by 40 percent.
-    pub large_text: bool,
-    /// Draw nominal DC measurements and conventional current direction arrows.
-    pub show_measurements: bool,
 }
 
 /// Render an electrical SVG with optional presentation settings.

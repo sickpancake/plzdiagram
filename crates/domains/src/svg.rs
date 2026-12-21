@@ -2,6 +2,21 @@
 
 use plzdiagram_core::Issue;
 
+/// Optional text beneath a diagram and readability settings shared by SVG domains.
+#[derive(Default, Clone, Copy, Debug, PartialEq)]
+pub struct DrawingOptions<'a> {
+    /// Display the title from the input spec, if present.
+    pub show_title: bool,
+    /// A separate single-line explanation beneath the title.
+    pub caption: Option<&'a str>,
+    /// Use wider strokes and an opaque black/white palette.
+    pub high_contrast: bool,
+    /// Increase label and footer text by 40 percent.
+    pub large_text: bool,
+    /// Draw domain measurements when the renderer has them.
+    pub show_measurements: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Canvas {
     pub width: Option<u32>,
@@ -30,8 +45,35 @@ pub(crate) fn num(value: f64) -> String {
     format!("{}", if rounded == 0.0 { 0.0 } else { rounded })
 }
 
+pub(crate) fn check_xml(text: &str, path: String) -> Result<(), Issue> {
+    if let Some(c) = text.chars().find(|&c| !matches!(c, '\t' | '\n' | '\r' | ' '..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}')) {
+        return Err(Issue {
+            code: "invalid_xml_character",
+            path,
+            message: format!("SVG cannot contain the character U+{:04X}.", c as u32),
+            hint: "Remove this character or replace it with a space before exporting.".into(),
+        });
+    }
+    Ok(())
+}
+
+pub(crate) fn escape(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&apos;"),
+            _ => escaped.push(c),
+        }
+    }
+    escaped
+}
+
 impl Canvas {
-    /// A dark background with light linework for electrical drawings.
+    /// A dark background with light linework.
     pub fn dark() -> Self {
         Self {
             background: Some([17, 24, 39]),

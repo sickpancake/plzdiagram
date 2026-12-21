@@ -1,0 +1,20 @@
+{
+  "domain": "flowchart",
+  "title": "Review loop",
+  "nodes": [
+    {"id": "start", "type": "start", "label": "Start"},
+    {"id": "draft", "type": "process", "label": "Draft answer"},
+    {"id": "review", "type": "decision", "label": "Review passed?"},
+    {"id": "revise", "type": "process", "label": "Revise answer"},
+    {"id": "publish", "type": "process", "label": "Publish answer"},
+    {"id": "end", "type": "end", "label": "End"}
+  ],
+  "edges": [
+    {"from": "start", "to": "draft"},
+    {"from": "draft", "to": "review"},
+    {"from": "review", "to": "publish", "label": "yes"},
+    {"from": "review", "to": "revise", "label": "no"},
+    {"from": "revise", "to": "review"},
+    {"from": "publish", "to": "end"}
+  ]
+}

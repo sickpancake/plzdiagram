@@ -24,9 +24,11 @@ import {
   replacePartKind,
   rotatePart,
   specDropPath,
+  starterFlowchartSpec,
   starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
+  updateNodeKind,
   updateSpecTitle,
   wirePotentialText,
 } from "../src/editing.ts";
@@ -34,8 +36,9 @@ import type { CatalogPart } from "../src/backend.ts";
 import type { DiagramSpec } from "../src/generated/spec.ts";
 
 const catalog: CatalogPart[] = [
-  { kind: "battery", ports: ["positive", "negative"], properties: [] },
+  { domain: "electrical", kind: "battery", ports: ["positive", "negative"], properties: [] },
   {
+    domain: "electrical",
     kind: "resistor",
     ports: ["a", "b"],
     properties: [
@@ -44,6 +47,7 @@ const catalog: CatalogPart[] = [
     ],
   },
   {
+    domain: "electrical",
     kind: "lamp",
     ports: ["a", "b"],
     properties: [
@@ -51,10 +55,10 @@ const catalog: CatalogPart[] = [
       { name: "power_w", argument: "positive", choices: [] },
     ],
   },
-  { kind: "led", ports: ["anode", "cathode"], properties: [] },
-  { kind: "ammeter", ports: ["positive", "negative"], properties: [] },
-  { kind: "voltmeter", ports: ["positive", "negative"], properties: [] },
-  { kind: "ground", ports: ["gnd"], properties: [] },
+  { domain: "electrical", kind: "led", ports: ["anode", "cathode"], properties: [] },
+  { domain: "electrical", kind: "ammeter", ports: ["positive", "negative"], properties: [] },
+  { domain: "electrical", kind: "voltmeter", ports: ["positive", "negative"], properties: [] },
+  { domain: "electrical", kind: "ground", ports: ["gnd"], properties: [] },
 ];
 
 const spec: DiagramSpec = {
@@ -465,6 +469,27 @@ test("starterSpec is a complete simple series circuit", () => {
   ]);
   assert.equal(starter.nodes[0]?.props?.voltage_v, 9);
   assert.equal(starter.nodes[1]?.props?.resistance_ohm, 1000);
+});
+
+test("starterFlowchartSpec is a complete simple flowchart", () => {
+  const starter = starterFlowchartSpec();
+  assert.equal(starter.domain, "flowchart");
+  assert.deepEqual(
+    starter.nodes.map((node) => node.type),
+    ["start", "process", "end"],
+  );
+  assert.deepEqual(starter.edges, [
+    { from: "start", to: "work" },
+    { from: "work", to: "end" },
+  ]);
+});
+
+test("updateNodeKind changes flowchart node types without touching edges", () => {
+  const starter = starterFlowchartSpec();
+  const updated = updateNodeKind(starter, "work", "decision");
+  assert.equal(updated.nodes[1]?.type, "decision");
+  assert.deepEqual(updated.edges, starter.edges);
+  assert.equal(starter.nodes[1]?.type, "process");
 });
 
 test("quickFixForIssue offers meter and unknown-component repairs", () => {

@@ -53,6 +53,40 @@ fn render_preserves_input_and_reports_failures() {
 }
 
 #[test]
+fn cli_renders_flowcharts_through_the_shared_formats() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("flow.json"),
+        include_bytes!("../../../examples/flowchart/review-loop.json"),
+    )
+    .unwrap();
+    for output in ["flow.svg", "flow.png", "flow.layout.json", "flow.pdf"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_render"))
+            .current_dir(dir.path())
+            .args(["flow.json", output])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{output}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    let svg = fs::read(dir.path().join("flow.svg")).unwrap();
+    assert!(String::from_utf8(svg).unwrap().contains("flowchart-arrow"));
+    let png = fs::read(dir.path().join("flow.png")).unwrap();
+    assert!(resvg::tiny_skia::Pixmap::decode_png(&png).is_ok());
+    let layout = fs::read(dir.path().join("flow.layout.json")).unwrap();
+    let scene: plzdiagram_core::ResolvedLayout = serde_json::from_slice(&layout).unwrap();
+    scene.check_geometry().unwrap();
+    assert!(
+        fs::read(dir.path().join("flow.pdf"))
+            .unwrap()
+            .starts_with(b"%PDF-")
+    );
+}
+
+#[test]
 fn cli_formats_options_and_atomic_failures() {
     let dir = tempfile::tempdir().unwrap();
     let input = include_bytes!("../../../examples/electrical/series-loop.json");

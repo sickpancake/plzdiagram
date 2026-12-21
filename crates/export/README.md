@@ -11,7 +11,7 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 cargo run --bin render -- examples/electrical/series-loop.json out.bin --format png --scale 2 --background '#eef6ff'
 ```
 
-The CLI reads an input spec and resolves an electrical series-parallel circuit once.
+The CLI reads an input spec and resolves an electrical series-parallel circuit or flowchart once.
 The library accepts a borrowed `ResolvedLayout` directly.
 
 ```rust
@@ -102,4 +102,4 @@ Usage, file and conversion errors use stderr and exit 2.
   routes. Canvas and label coordinates are computed during drawing and have
   no fields in the schema. Use the embedded `spec` to recover input.
   Both 2D and 3D layouts can be serialized from Rust. Drawing currently
-  supports 2D electrical scenes only.
+  supports 2D electrical and flowchart scenes.

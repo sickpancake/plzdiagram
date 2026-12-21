@@ -1,9 +1,8 @@
 # Diagram contracts
 
 The Rust [models](../crates/core/src/model.rs) define the shared JSON format.
-The [electrical catalog](../crates/domains/src/electrical/catalog.rs) adds
-domain-specific constraints to the input schema.
-Follow the [regeneration steps](../README.md#checks-and-contract-updates)
+The electrical and flowchart catalogs add domain-specific constraints to the
+input schema. Follow the [regeneration steps](../README.md#checks-and-contract-updates)
 after changing a field. Both schemas use JSON Schema Draft 2020-12.
 
 - [Input](spec.schema.json) describes nodes and edges. Omitted versions
@@ -11,6 +10,8 @@ after changing a field. Both schemas use JSON Schema Draft 2020-12.
   ID with an optional dot and port name in the general case.
 - [Electrical input](electrical.md) selects `$defs.ElectricalSpec` in the input
   schema. The shared Rust validator checks actual port names.
+- [Flowchart input](flowchart.md) selects `$defs.FlowchartSpec` in the input
+  schema. Rust checks transition direction and decision branch labels.
 - [Resolved layout](layout.schema.json) requires a version, the source spec,
   and one scene. Its embedded spec uses only the shared envelope. Check the
   source separately against the input schema and validator. The layout is a

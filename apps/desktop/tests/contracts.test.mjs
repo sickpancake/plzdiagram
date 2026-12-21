@@ -32,6 +32,27 @@ test("electrical inputs require typed properties and valid endpoint syntax", () 
   assert.ok(!accepts(spec));
 });
 
+test("flowchart inputs use catalog node types and whole-node transitions", () => {
+  const accepts = new Ajv2020().compile(read("schemas/spec.schema.json"));
+  const spec = read("examples/flowchart/review-loop.json");
+  assert.ok(accepts(spec));
+  spec.nodes[1].type = "box";
+  assert.ok(!accepts(spec));
+  spec.nodes[1].type = "process";
+  spec.nodes[1].props = { direction: "down" };
+  assert.ok(!accepts(spec));
+  delete spec.nodes[1].props;
+  spec.edges[0].from = "start.out";
+  assert.ok(!accepts(spec));
+});
+
+test("generated flowchart types expose the node type union", () => {
+  const types = readFileSync("src/generated/flowchart.ts", "utf8");
+  assert.match(types, /export interface FlowchartSpec/);
+  assert.match(types, /type: "start" \| "process" \| "decision" \| "end";/);
+  assert.match(types, /props\?: never;/);
+});
+
 test("generated layouts keep tuple dimensions without copying schema docs", () => {
   const layout = readFileSync("src/generated/layout.ts", "utf8");
   const scene = read("schemas/layout.schema.json").$defs.Scene;

@@ -1,11 +1,11 @@
 {
   "domain": "flowchart",
   "nodes": [
-    {"id": "a", "type": "box"},
-    {"id": "a", "type": "box"}
+    {"id": "a", "type": "process"},
+    {"id": "a", "type": "process"}
   ],
   "edges": [
-    {"from": "a.out", "to": "missing.in"},
+    {"from": "a", "to": "missing"},
     {"from": "unknown", "to": "a"}
   ]
 }

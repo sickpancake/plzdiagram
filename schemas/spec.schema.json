@@ -31,20 +31,36 @@
     }
   },
   "additionalProperties": false,
-  "if": {
-    "properties": {
-      "domain": {
-        "const": "electrical"
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "electrical"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/ElectricalSpec"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "flowchart"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/FlowchartSpec"
       }
     }
-  },
+  ],
   "required": [
     "domain",
     "nodes"
   ],
-  "then": {
-    "$ref": "#/$defs/ElectricalSpec"
-  },
   "$defs": {
     "Edge": {
       "type": "object",
@@ -669,6 +685,96 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/ElectricalNode"
+          }
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/Version",
+          "default": "0.1-draft"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "nodes"
+      ]
+    },
+    "FlowchartNode": {
+      "description": "Flowchart node. Use the node ID alone for transitions; start and end are rounded, process is a rectangle and decision is a diamond.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "props": false,
+        "type": {
+          "type": "string",
+          "enum": [
+            "start",
+            "process",
+            "decision",
+            "end"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type"
+      ]
+    },
+    "FlowchartSpec": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "enum": [
+            "flowchart"
+          ]
+        },
+        "edges": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ]
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlowchartNode"
           }
         },
         "title": {

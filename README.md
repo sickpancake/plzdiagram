@@ -17,7 +17,7 @@
     <a href="#overview">Overview</a> &middot;
     <a href="#architecture">Architecture</a> &middot;
     <a href="#development">Development</a> &middot;
-    <a href="#planned-domains">Domains</a> &middot;
+    <a href="#domains">Domains</a> &middot;
     <a href="#license">License</a>
   </p>
 </div>
@@ -32,31 +32,18 @@ a desktop viewer or another application can draw. The agent handles prompts
 and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
-duplicate node IDs, missing node references and electrical pins, properties,
-meter wiring and nominal DC circuit checks. Nominal physics problems are
-diagnostics: a structurally valid circuit still lays out and renders while they
-are shown.
-The Rust core can lay out electrical series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
-diagrams and renders SVG through the same Rust code. The desktop app renders
-electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
-component inspector. Diagnostics highlight affected symbols, and clicking one selects
-the component and exact JSON key when one is known. It autosaves the open document,
-inserts branch parts, batteries or ammeters on a chosen series pin, inserts branch
-parts or voltmeters across a part in parallel (with the voltmeter `across` path
-filled in), taps a chosen pin with a ground symbol, duplicates branch parts in
-parallel, deletes, rotates or replaces parts, renames them while updating wire and
-meter references, edits labels and catalog properties with engineering-unit suffixes, labels the selected part's pins,
-and shows nominal DC voltage,
-current, power, pin potentials and resistor rating use when the linear circuit can be
-solved, including a whole-circuit power balance and equivalent load. Optional drawing annotations show those values,
-conventional current direction arrows and voltage-colored wires, and can be embedded in SVG, PNG and PDF
-exports. Clicking a preview wire reports its exact nominal potential, common validation findings offer one-click repairs,
-and solved circuits can copy a plain-text operating summary. Presentation
-settings can show the document title, increase text size or use high contrast. It
-inserts parts with sensible editable starting values and supports undo/redo,
-starts a simple editable series circuit, opens spec JSON files in a native picker, tracks unsaved changes, prompts before replacing unsaved work, reverts to the
-saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or
-resolved layout JSON through native save dialogs. Other layouts, additional
+duplicate node IDs, missing node references, electrical pins, properties,
+meter wiring, nominal DC circuit checks, and flowchart node types, properties
+and transition rules. Nominal physics problems are diagnostics: a structurally
+valid circuit still lays out and renders while they are shown.
+The Rust core can lay out electrical series-parallel circuits and layered
+flowcharts, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz`
+CLI saves named diagrams and renders SVG through the same Rust code. The desktop
+app renders electrical circuits and flowcharts with a JSON editor, examples,
+diagnostics, pan/zoom, autosave, native file actions and SVG/PNG/PDF/layout
+export. Electrical editing also inserts, duplicates, deletes, rotates, replaces
+and renames parts, edits catalog properties, and shows nominal DC values and
+wire potentials when the linear circuit can be solved. Other layouts, additional
 domain rules and freeform visual editing are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
@@ -65,10 +52,10 @@ are hand-written interface examples.
 | Location | Responsibility |
 | --- | --- |
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
-| [Built-in domains](crates/domains/src) | Electrical catalog, validation, schema generation, layout and SVG drawing |
+| [Built-in domains](crates/domains/src) | Electrical and flowchart catalogs, validation, schema generation, layout and SVG drawing |
 | [Export](crates/export) | Rust `render` command, encoders and file output |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plz` and `plzdiagram` commands in one wheel |
-| [Desktop app](apps/desktop) | Tauri 2 shell, TypeScript viewer interfaces and Vite build |
+| [Desktop app](apps/desktop) | Tauri 2 multi-domain studio, TypeScript viewer interfaces and Vite build |
 | [Schemas](schemas) | Generated JSON Schema contracts for agents and external consumers |
 
 The processor owns the resolved geometry. The viewer will accept either a
@@ -96,6 +83,7 @@ cargo run --bin render -- examples/electrical/series-loop.json out.svg
 cargo run --bin render -- examples/electrical/series-loop.json out.png --scale 2
 cargo run --bin render -- examples/electrical/series-loop.json out.layout.json --pretty
 cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 18
+cargo run --bin render -- examples/flowchart/review-loop.json flowchart.svg
 ```
 
 | Electrical example | Input | Drawing |
@@ -107,6 +95,10 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 | Loaded battery | [JSON](examples/electrical/loaded-battery.json) | [SVG](examples/electrical/loaded-battery.svg) |
 | RC circuit | [JSON](examples/electrical/rc.json) | [SVG](examples/electrical/rc.svg) |
 | Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) |
+
+| Flowchart example | Input | Drawing |
+| --- | --- | --- |
+| Review loop | [JSON](examples/flowchart/review-loop.json) | [SVG](examples/flowchart/review-loop.svg) |
 
 Explore the [circuit gallery](docs/gallery.md) for five classroom examples with
 expandable JSON. Rebuild it with `python3 scripts/demo_gallery.py`.
@@ -198,7 +190,7 @@ flowchart TD
 
 `SPEC` means a JSON file path, a quoted JSON object, or `-` to read UTF-8 JSON
 from stdin. `-o` and `--output` are equivalent. Use `-h` or `--help` with any
-command. Only the electrical series-loop processor can render SVG today.
+command. Only the electrical and flowchart processors can render SVG today.
 
 #### Build a circuit in short steps
 
@@ -264,8 +256,10 @@ npm run tauri -- build --debug --no-bundle -- --locked
 ```
 
 Use `npm run tauri -- dev` for a local development window. The app uses the
-Rust electrical layout and SVG renderer directly; the TypeScript shell handles
-editing, diagnostics, pan/zoom and inspection. Future performance checks
+Rust domain layouts and SVG renderers directly; the TypeScript shell handles
+editing, diagnostics, pan/zoom and inspection. Flowcharts use the same JSON,
+diagnostic, file and export workflow as circuits, with inspector editing for
+node type, ID and label. Future performance checks
 should measure time to the first usable diagram, memory, and frame times
 during pan, zoom and rotation on each platform.
 
@@ -287,16 +281,18 @@ drift, builds a desktop executable and tests the same installed wheel on
 all five Python versions per target. The targets are Windows x64, Linux
 x64, Apple Silicon and Intel macOS.
 
-## Planned domains
+## Domains
 
-See the [electrical input guide](schemas/electrical.md) and [meter example](examples/electrical/meters.json). The other domains wait until circuits work
-end to end.
+See the [electrical input guide](schemas/electrical.md), [meter example](examples/electrical/meters.json),
+[flowchart input guide](schemas/flowchart.md) and [review-loop example](examples/flowchart/review-loop.json).
+Electrical and flowchart rendering are built. Math waits until those domains
+are settled.
 
-| Domain | Intended scope |
+| Domain | Scope |
 | --- | --- |
 | Electrical | Typed components, labeled pins and orthogonal wires |
-| Flowchart | Directed processes, decisions, labeled transitions and hierarchical layout |
-| Math | Graphs, geometric constructions and coordinate planes |
+| Flowchart | Directed processes, decisions, labeled transitions and layered layout |
+| Math | Graphs, geometric constructions and coordinate planes (planned) |
 
 ## License
 

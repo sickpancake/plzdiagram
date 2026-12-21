@@ -46,6 +46,8 @@ test("formatSpec pretty prints without changing the document", () => {
 test("counts and findNode summarize the spec for the GUI", () => {
   const spec = parseSpec(source);
   assert.equal(counts(spec), "2 nodes · 1 wire");
+  const flowchart = parseSpec('{"domain":"flowchart","nodes":[],"edges":[{"from":"a","to":"b"},{"from":"b","to":"c"}]}');
+  assert.equal(counts(flowchart), "0 nodes · 2 transitions");
   assert.equal(findNode(spec, "R1")?.type, "resistor");
   assert.equal(findNode(spec, "missing"), undefined);
   assert.equal(counts(undefined), "No valid spec");
