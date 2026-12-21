@@ -24,6 +24,7 @@ import {
   type SpecFile,
 } from "./backend";
 import {
+  addFlowchartNode,
   adjacentNodeId,
   adjacentWireIndex,
   circuitSummaryText,
@@ -41,6 +42,7 @@ import {
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
+  removeFlowchartNode,
   removePart,
   renameNode,
   replacePartKind,
@@ -50,7 +52,6 @@ import {
   starterSpec,
   steadyStateExplanation,
   updateNodeDetails,
-  updateNodeKind,
   updateSpecTitle,
   wirePotentialText,
 } from "./editing";
@@ -826,17 +827,14 @@ function insertableParts(): CatalogPart[] {
 
 function updateInsertState() {
   const electrical = latestSpec?.domain === "electrical";
-  for (const control of [partSelect, insertMode, insertPin, addPartButton]) {
-    control.hidden = !electrical;
-  }
-  if (!electrical) {
-    addPartButton.disabled = true;
-    insertPin.disabled = true;
-    return;
-  }
-  partSelect.disabled = false;
-  insertMode.disabled = false;
-  const insertable = insertableParts();
+  const flowchart = latestSpec?.domain === "flowchart";
+  insertMode.hidden = insertPin.hidden = !electrical;
+  partSelect.hidden = addPartButton.hidden = !electrical && !flowchart;
+  partSelect.setAttribute("aria-label", flowchart ? "Node type to add" : "Component to insert");
+  addPartButton.textContent = flowchart ? "Add node" : "Insert part";
+  const insertable = flowchart
+    ? catalog.filter((part) => part.domain === "flowchart")
+    : insertableParts();
   const kindSignature = insertable.map((part) => part.kind).join("\0");
   if (partSelect.dataset.kinds !== kindSignature) {
     const previous = partSelect.value;
@@ -852,6 +850,10 @@ function updateInsertState() {
     if (insertable.some((part) => part.kind === previous)) partSelect.value = previous;
   }
 
+  if (!electrical) {
+    addPartButton.disabled = !flowchart || insertable.length === 0;
+    return;
+  }
   const node = selectedNode && latestSpec ? findNode(latestSpec, selectedNode) : undefined;
   const part = catalog.find((item) => item.kind === node?.type);
   const ports = insertMode.value === "series" && part?.ports.length === 2 ? part.ports : [];
@@ -1135,7 +1137,7 @@ function shortcutSection(): string {
         <dt>←/→</dt><dd>Select ${electrical ? "parts" : "nodes"}</dd>
         ${electrical ? "<dt>W / V / C</dt><dd>Wires / values / copy summary</dd>" : ""}
         ${electrical ? "<dt>R / D</dt><dd>Rotate / duplicate</dd>" : ""}
-        ${electrical ? "<dt>Delete</dt><dd>Delete part</dd>" : ""}
+        <dt>Delete</dt><dd>Delete ${electrical ? "part" : "node"}</dd>
         <dt>+ / − / 0</dt><dd>Zoom / fit</dd>
         <dt>Ctrl/⌘+B</dt><dd>JSON editor</dd>
         <dt>Ctrl/⌘+O/S</dt><dd>Open / save</dd>
@@ -1206,39 +1208,25 @@ function renderInspector() {
     }
   }
 
-  const replaceable = branchParts().some((part) => part.kind === node.type);
   const flowchart = latestSpec?.domain === "flowchart";
-  const flowchartTypes = catalog
-    .filter((part) => part.domain === "flowchart")
-    .map((part) => part.kind);
-  const editableFlowchartTypes = flowchartTypes.includes(node.type)
-    ? flowchartTypes
-    : [node.type, ...flowchartTypes];
-  const typeControl = replaceable
+  const choices = flowchart
+    ? catalog.filter((part) => part.domain === "flowchart")
+    : branchParts();
+  const kinds = choices.map((part) => part.kind);
+  if (flowchart && !kinds.includes(node.type)) kinds.unshift(node.type);
+  const typeControl = kinds.includes(node.type)
     ? `<label class="type-field">
         <span>Type</span>
         <select data-edit="kind">
-          ${branchParts()
-            .map(
-              (part) =>
-                `<option value="${escapeHtml(part.kind)}"${part.kind === node.type ? " selected" : ""}>${escapeHtml(part.kind)}</option>`,
-            )
-            .join("")}
+          ${kinds.map((kind) =>
+            `<option value="${escapeHtml(kind)}"${kind === node.type ? " selected" : ""}>${escapeHtml(kind)}</option>`,
+          ).join("")}
         </select>
       </label>`
-    : flowchart
-      ? `<label class="type-field">
-          <span>Type</span>
-          <select data-edit="kind">
-            ${editableFlowchartTypes
-              .map(
-                (kind) =>
-                  `<option value="${escapeHtml(kind)}"${kind === node.type ? " selected" : ""}>${escapeHtml(kind)}</option>`,
-              )
-              .join("")}
-          </select>
-        </label>`
-      : `<span class="component-type">${escapeHtml(node.type)}</span>`;
+    : `<span class="component-type">${escapeHtml(node.type)}</span>`;
+  const incident = flowchart
+    ? latestSpec?.edges?.filter((edge) => edge.from === node.id || edge.to === node.id).length ?? 0
+    : 0;
 
   setInspectorContent(
     `part:${selectedNode}`,
@@ -1255,28 +1243,30 @@ function renderInspector() {
       </label>
       <div class="inspector-actions">
         ${
-          branchParts().some((part) => part.kind === node.type)
+          !flowchart && kinds.includes(node.type)
             ? `<button class="wide-action" data-action="duplicate" type="button" title="Duplicate this branch in parallel (D)">Duplicate parallel</button>`
             : ""
         }
         ${
-          catalog.find((part) => part.kind === node.type)?.ports.length === 2
+          !flowchart && catalog.find((part) => part.kind === node.type)?.ports.length === 2
             ? `<button data-action="rotate" type="button" title="Rotate the selected part (R)">Rotate part</button>`
             : ""
         }
         ${
-          catalog.find((part) => part.kind === node.type)?.ports.length === 2 ||
-            node.type === "ground"
-            ? `<button class="danger-button" data-action="delete" type="button" title="Delete the selected part (Delete)">Delete part</button>`
-            : ""
+          flowchart
+            ? `<button class="danger-button" data-action="delete" type="button">Delete node${incident ? ` and ${incident} transition${incident === 1 ? "" : "s"}` : ""}</button>`
+            : catalog.find((part) => part.kind === node.type)?.ports.length === 2 || node.type === "ground"
+              ? `<button class="danger-button" data-action="delete" type="button" title="Delete the selected part (Delete)">Delete part</button>`
+              : ""
         }
       </div>
     </section>
-    ${operatingSection(node)}
-    <section>
-      <h2>Properties</h2>
-      ${propertiesEditor(node)}
-    </section>
+    ${flowchart ? "" : `
+      ${operatingSection(node)}
+      <section>
+        <h2>Properties</h2>
+        ${propertiesEditor(node)}
+      </section>`}
     ${geometry}
   `,
   );
@@ -1376,7 +1366,17 @@ async function newStarterDiagram() {
 }
 
 function insertPart() {
-  if (!latestSpec || !selectedNode) return;
+  if (!latestSpec) return;
+  if (latestSpec.domain === "flowchart") {
+    const result = addFlowchartNode(latestSpec, partSelect.value, catalog);
+    if (!result) return;
+    selectedNode = result.id;
+    selectedWire = undefined;
+    autoFit = true;
+    replaceDocument(result.spec);
+    return;
+  }
+  if (!selectedNode || latestSpec.domain !== "electrical") return;
   const result =
     insertMode.value === "parallel"
       ? insertParallelPart(latestSpec, selectedNode, partSelect.value, catalog)
@@ -1445,9 +1445,12 @@ function applyIssueQuickFix(fix: NonNullable<ReturnType<typeof quickFixForIssue>
 
 function deleteSelectedPart() {
   if (!latestSpec || !selectedNode) return;
-  const updated = removePart(latestSpec, selectedNode, catalog);
+  const flowchart = latestSpec.domain === "flowchart";
+  const updated = flowchart
+    ? removeFlowchartNode(latestSpec, selectedNode)
+    : removePart(latestSpec, selectedNode, catalog);
   if (!updated) {
-    setStatus("Cannot delete this part here", "error");
+    setStatus(flowchart ? "Select a node with a unique ID" : "Cannot delete this part here", "error");
     return;
   }
   selectedNode = undefined;
@@ -1469,10 +1472,6 @@ function applyInspectorEdit(target: HTMLInputElement | HTMLSelectElement) {
   const props = { ...((node.props ?? {}) as Record<string, unknown>) };
   let label = node.label ?? undefined;
   if (target.dataset.edit === "kind") {
-    if (latestSpec.domain === "flowchart") {
-      replaceDocument(updateNodeKind(latestSpec, selectedNode, target.value));
-      return;
-    }
     const updated = replacePartKind(latestSpec, selectedNode, target.value, catalog);
     if (!updated) {
       setStatus("Cannot replace this part", "error");
@@ -1807,7 +1806,7 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   const electrical = latestSpec?.domain === "electrical";
   if (!editingText && !event.metaKey && !event.ctrlKey && !event.altKey) {
-    if (electrical && (key === "delete" || key === "backspace")) {
+    if ((electrical || latestSpec?.domain === "flowchart") && (key === "delete" || key === "backspace")) {
       event.preventDefault();
       deleteSelectedPart();
       return;

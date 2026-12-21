@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  addFlowchartNode,
   adjacentNodeId,
   adjacentWireIndex,
   circuitSummaryText,
@@ -19,6 +20,7 @@ import {
   propertyDisplayName,
   propertyInputValue,
   quickFixForIssue,
+  removeFlowchartNode,
   removePart,
   renameNode,
   replacePartKind,
@@ -482,6 +484,42 @@ test("starterFlowchartSpec is a complete simple flowchart", () => {
     { from: "start", to: "work" },
     { from: "work", to: "end" },
   ]);
+});
+
+test("flowchart additions use catalog types, work from empty, and never reuse a node ID", () => {
+  const empty: DiagramSpec = { domain: "flowchart", nodes: [] };
+  const parts = [...catalog, { domain: "flowchart", kind: "process", ports: [], properties: [] }];
+  const first = addFlowchartNode(empty, "process", parts)!;
+  const second = addFlowchartNode(first.spec, "process", parts)!;
+  assert.deepEqual(empty.nodes, []);
+  assert.deepEqual(first.spec.nodes, [{ id: "P1", type: "process" }]);
+  assert.equal(second.id, "P2");
+  assert.equal(second.spec.edges, undefined);
+  assert.equal(addFlowchartNode(empty, "resistor", parts), undefined);
+  assert.equal(addFlowchartNode(spec, "process", parts), undefined);
+});
+
+test("deleting a flowchart node removes only its transitions and rejects ambiguous IDs", () => {
+  const source = starterFlowchartSpec();
+  const other = { from: "start", to: "end", label: "skip" };
+  source.edges!.push({ from: "work", to: "work" }, other);
+  const deleted = removeFlowchartNode(source, "work")!;
+  assert.deepEqual(deleted.nodes.map((n) => n.id), ["start", "end"]);
+  assert.deepEqual(deleted.edges, [other]);
+  assert.equal(source.edges!.length, 4);
+  assert.equal(removeFlowchartNode(source, "missing"), undefined);
+  assert.equal(removeFlowchartNode(spec, "R1"), undefined);
+  source.nodes.push({ id: "work", type: "decision" });
+  assert.equal(removeFlowchartNode(source, "work"), undefined);
+});
+
+test("a suggested flowchart type repair preserves transitions without adding electrical defaults", () => {
+  const source = starterFlowchartSpec();
+  source.nodes[1]!.type = "proces";
+  const parts = [...catalog, { domain: "flowchart", kind: "process", ports: [], properties: [] }];
+  assert.deepEqual(replacePartKind(source, "work", "process", parts), starterFlowchartSpec());
+  assert.equal(replacePartKind(source, "work", "battery", parts), undefined);
+  assert.equal(source.nodes[1]?.type, "proces");
 });
 
 test("updateNodeKind changes flowchart node types without touching edges", () => {
