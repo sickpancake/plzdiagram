@@ -472,13 +472,13 @@ test("quickFixForIssue offers meter and unknown-component repairs", () => {
     domain: "electrical",
     nodes: [{ id: "V1", type: "voltmeter" }],
   };
+  const reading = { code: "incorrect_reading", path: "/nodes/0/props/reading_v", message: "", hint: "" };
   assert.deepEqual(
-    quickFixForIssue(
-      { code: "incorrect_reading", path: "/nodes/0/props/reading_v", message: "", hint: "" },
-      meter,
-    ),
+    quickFixForIssue(reading, meter),
     { action: "nominal-reading", nodeId: "V1", label: "Use nominal reading" },
   );
+  meter.nodes[0]!.props = { mode: "ac" };
+  assert.equal(quickFixForIssue(reading, meter), undefined);
 
   const unknown: DiagramSpec = {
     domain: "electrical",
