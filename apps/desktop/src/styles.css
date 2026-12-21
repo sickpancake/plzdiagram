@@ -185,6 +185,11 @@ button.primary:hover {
   padding: 5px 10px 3px;
 }
 
+.ribbon-controls button,
+.ribbon-controls select {
+  font-size: 12px;
+}
+
 .ribbon-group {
   position: relative;
   display: flex;
@@ -249,7 +254,7 @@ button.primary:hover {
 }
 
 #insert-mode {
-  width: 86px;
+  width: 92px;
 }
 
 #insert-pin {
