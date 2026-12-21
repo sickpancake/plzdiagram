@@ -105,6 +105,55 @@ def test_flowchart_edit_rejects_duplicate_branch_without_changing_source(plz):
     assert plz("render") == plz("-", data=plz("show"))
 
 
+@pytest.mark.parametrize("example", [LOOP, FLOWCHART])
+def test_export_formats(plz, tmp_path, example):
+    assert plz(example, "-o", "diagram.PNG") == b""
+    png = (tmp_path / "diagram.PNG").read_bytes()
+    assert png.startswith(b"\x89PNG\r\n\x1a\n") and png.endswith(b"IEND\xaeB`\x82")
+    pdf = plz("render", "-", "--format", "pdf", data=example.read_bytes())
+    assert pdf.startswith(b"%PDF-") and pdf.rstrip().endswith(b"%%EOF")
+    assert plz(example, "-o", "diagram.layout.json") == b""
+    layout = json.loads((tmp_path / "diagram.layout.json").read_bytes())
+    spec = json.loads(example.read_bytes())
+    assert layout["spec"]["domain"] == spec["domain"]
+    assert set(layout["geometry"]["scene"]["nodes"]) == {
+        node["id"] for node in spec["nodes"]
+    }
+    assert len(layout["geometry"]["scene"]["routes"]) == len(spec["edges"])
+    assert not (tmp_path / ".plz").exists()
+
+
+def test_named_exports_and_explicit_format(plz, tmp_path):
+    plz("new", "circuit", "--from", LOOP)
+    plz("new", "chart", "--from", FLOWCHART)
+    plz("render", "-o", "active.pdf")
+    assert (tmp_path / "active.pdf").read_bytes().startswith(b"%PDF-")
+    layout = json.loads(plz("-d", "circuit", "render", "--format", "json"))
+    assert layout["spec"]["domain"] == "electrical"
+    plz("render", "-o", "image.bin", "--format", "svg")
+    assert (tmp_path / "image.bin").read_bytes() == FLOWCHART.with_suffix(
+        ".svg"
+    ).read_bytes()
+    assert json.loads(plz("show"))["domain"] == "flowchart"
+
+
+def test_export_errors_leave_existing_output_intact(plz, tmp_path):
+    target = tmp_path / "existing.png"
+    target.write_bytes(b"previous")
+    plz(LOOP, "--format", "invalid", "-o", target, status=2)
+    plz(LOOP, "-o", "unknown.foo", status=2)
+    assert not (tmp_path / "unknown.foo").exists()
+    (issue,) = json.loads(plz(EXAMPLES / "hello.json", "-o", target, status=1))
+    assert (issue["code"], issue["path"]) == ("unsupported_domain", "/domain")
+    spec = json.loads(FLOWCHART.read_bytes())
+    spec["nodes"][0]["label"] = "invalid\x01label"
+    (issue,) = json.loads(
+        plz("-", "-o", target, data=json.dumps(spec).encode(), status=1)
+    )
+    assert issue["path"] == "/nodes/0/label"
+    assert target.read_bytes() == b"previous"
+
+
 def test_bad_input_preserves_files(plz, tmp_path):
     source = tmp_path / "source.json"
     source.write_bytes(LOOP.read_bytes())
@@ -121,7 +170,7 @@ def test_render_protects_workspace_and_aliases(plz, tmp_path):
     db = tmp_path / ".plz/diagrams.db"
     alias = tmp_path / "alias.svg"
     alias.hardlink_to(db)
-    plz(LOOP, "-o", db, status=2)
+    plz(LOOP, "--format", "pdf", "-o", db, status=2)
     plz("-", "-o", alias, data=LOOP.read_bytes(), status=2)
     assert plz("show") == before
 

@@ -33,7 +33,7 @@ Built:
   a different negative terminal is grounded. Other batteries keep their pin
   orientation as two-pin elements. Ground taps share the return rail. Nominal
   physics findings do not block layout or rendering of a structurally valid circuit.
-  The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
+  The `plz` CLI uses `resolve_layout` and `plzdiagram_export` via PyO3.
   Electrical and flowchart register their catalogs, validators and layouts in `BUILTINS`.
 - Flowchart validation and layered layout (`flowchart::layout::layout`): node types are
   `start`, `process`, `decision` and `end`; whole-node transitions reject invalid
@@ -46,8 +46,10 @@ Built:
   `examples/electrical/series-loop.svg` and `parallel.svg`. Regenerate with
   `UPDATE_GOLDEN=1 cargo test --locked` and inspect the result before committing.
 - Python wheel (PyO3 + maturin): `plzdiagram.validate(json_text) -> list[Issue]`,
-  `plz` and `plzdiagram`. Both commands support validate and render (SVG) from files, inline
-  JSON, stdin or named diagrams in the current directory's `.plz/diagrams.db`.
+  `plz` and `plzdiagram`. Both commands validate and render files, inline JSON,
+  stdin or named diagrams in the current directory's `.plz/diagrams.db`.
+  Output defaults to SVG. The output extension or `--format` selects SVG, PNG,
+  PDF or resolved layout JSON.
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
 - Tauri 2 desktop app that renders electrical circuits and flowcharts through the Rust core, with
@@ -62,8 +64,7 @@ Built:
   Select an arrow or its label to change or delete a transition. The inspector
   checks new and edited transitions with Rust before committing them.
 Planned, not built: non-series-parallel circuits (bridges), math domain layout and rules,
-freeform visual editing and PNG/PDF from the Python CLI. The
-`math` entry has no engine while its format is undecided.
+freeform visual editing. The `math` entry has no engine while its format is undecided.
 Electrical circuits is the first domain (team decision, 2026-12-12); flowchart is the second.
 The old Pydantic models, catalog loader and MCP placeholder were
 removed when the core moved to Rust.

@@ -32,10 +32,16 @@ def parse_args(argv):
     connect.add_argument("end", metavar="TO")
     connect.add_argument("--label")
     check = commands.add_parser("validate", help="print processor issues as JSON")
-    render = commands.add_parser("render", help="render a supported diagram as SVG")
+    render = commands.add_parser("render", help="export a supported diagram")
     for command in (check, render):
         command.add_argument("spec", nargs="?", help="file, JSON or -")
-    render.add_argument("-o", "--output", type=Path, help="SVG file (default: stdout)")
+    render.add_argument(
+        "-o", "--output", type=Path, help="output file (default: stdout)"
+    )
+    render.add_argument(
+        "--format",
+        help="svg, png, pdf or json (default: output extension or SVG on stdout)",
+    )
 
     first = argv[0] if argv else "-h"
     if first == "-" or (not first.startswith("-") and first not in commands.choices):
@@ -57,7 +63,7 @@ def read_spec(source):
     return path.read_bytes(), path
 
 
-def write_svg(output, source, svg):
+def write_output(output, source, data):
     from tempfile import NamedTemporaryFile
 
     if output.exists():
@@ -65,27 +71,29 @@ def write_svg(output, source, svg):
 
         for path in (source, DATABASE):
             if path is not None and path.exists() and output.samefile(path):
-                raise ValueError(f"choose an SVG path different from {path}")
+                raise ValueError(f"choose an output path different from {path}")
 
-    # Replace only after the entire SVG has been written successfully.
+    # Replace only after the entire export has been written successfully.
     temp = None
     try:
         with NamedTemporaryFile(dir=output.parent, delete=False) as file:
             temp = Path(file.name)
-            file.write(svg)
+            file.write(data)
         temp.replace(output)
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
 
 
-def process(data, render=False, output=None, source=None):
-    ok, result = _native.process_json(data, render)
+def process(data, render=False, output=None, source=None, output_format=None):
+    if output_format is None and output and output.suffix:
+        output_format = output.suffix[1:]
+    ok, result = _native.process_json(data, render, output_format)
     if ok and render:
         if output is None:
             sys.stdout.buffer.write(result)
         else:
-            write_svg(output, source, result)
+            write_output(output, source, result)
     else:
         sys.stdout.buffer.writelines((result, b"\n"))
     return int(not ok)
@@ -107,7 +115,9 @@ def main(argv: list[str] | None = None) -> int:
                 return result
             data, path = result
         output = getattr(args, "output", None)
-        return process(data, args.command == "render", output, path)
+        return process(
+            data, args.command == "render", output, path, getattr(args, "format", None)
+        )
     except (OSError, ValueError) as error:
         print(f"{Path(sys.argv[0]).stem}: {error}", file=sys.stderr)
         return 2
