@@ -718,7 +718,13 @@
             "null"
           ]
         },
-        "props": false,
+        "props": {
+          "title": "FlowchartProperties",
+          "type": "object",
+          "patternProperties": {
+            ".*": false
+          }
+        },
         "type": {
           "type": "string",
           "enum": [

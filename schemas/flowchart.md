@@ -17,9 +17,8 @@ such as `review.yes` are invalid.
 | end | rounded rectangle | terminal point |
 
 Edges are directed transitions in the order written. `label` is optional display
-text, typically `yes` and `no` on decision branches. Flowchart nodes do not
-accept `props` yet; extra properties are rejected so an agent does not believe
-unsupported layout or styling input had an effect.
+text, typically `yes` and `no` on decision branches. Omit `props` or leave it
+empty as in an exported layout. Any property inside it is rejected.
 
 ```json
 {"from":"review","to":"publish","label":"yes"}
@@ -30,7 +29,8 @@ After shape and endpoint validation, Rust checks domain semantics:
 - `end` nodes cannot have outgoing transitions (`invalid_transition` at `/edges/<n>/from`).
 - `start` nodes cannot have incoming transitions (`invalid_transition` at `/edges/<n>/to`).
 - Outgoing edges from one `decision` cannot reuse the same non-empty label
-  (`duplicate_branch_label` at `/edges/<n>/label`).
+  (`duplicate_branch_label` at `/edges/<n>/label`). Leading and trailing
+  whitespace is ignored when comparing labels.
 
 ## Layout and drawing
 

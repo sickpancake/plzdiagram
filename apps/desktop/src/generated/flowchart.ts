@@ -17,6 +17,13 @@ export interface FlowchartSpec {
 export interface FlowchartNode {
   id: string;
   label?: string | null;
-  props?: never;
+  props?: FlowchartProperties;
   type: "start" | "process" | "decision" | "end";
+}
+export interface FlowchartProperties {
+  /**
+   * This interface was referenced by `FlowchartProperties`'s JSON-Schema definition
+   * via the `patternProperty` ".*".
+   */
+  [k: string]: never;
 }

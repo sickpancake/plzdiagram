@@ -89,7 +89,7 @@ fn transition_rules_cover_direction_and_decision_branch_labels() {
             {"from": "work", "to": "start"},
             {"from": "decide", "to": "work", "label": "yes"},
             {"from": "decide", "to": "other", "label": "yes"},
-            {"from": "decide", "to": "other", "label": "yes"}
+            {"from": "decide", "to": "other", "label": " yes "}
         ]
     });
     let spec = serde_json::from_value(spec).unwrap();

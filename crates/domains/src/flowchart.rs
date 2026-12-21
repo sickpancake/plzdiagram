@@ -17,7 +17,6 @@ pub const DOMAIN: Builtin = Builtin {
 };
 
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
-pub const ENDPOINT_PATTERN: &str = "^[A-Za-z0-9_-]+$";
 pub const KINDS: [&str; 4] = ["start", "process", "decision", "end"];
 
 /// Port view for the shared core validator. Flowchart edges use whole nodes.
@@ -101,7 +100,8 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<plzdiagram_core::Iss
             && let Some(label) = edge
                 .label
                 .as_deref()
-                .filter(|label| !label.trim().is_empty())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
         {
             if let Some(first) = branch_labels.get(&(from, label)) {
                 issues.push(issue(

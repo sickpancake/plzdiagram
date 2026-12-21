@@ -79,8 +79,12 @@ def test_flowchart_render(plz, tmp_path):
 
     spec = json.loads(FLOWCHART.read_bytes())
     spec["edges"][3]["label"] = "yes"
-    (issue,) = json.loads(plz("validate", "-", data=json.dumps(spec).encode(), status=1))
-    assert issue["code"] == "duplicate_branch_label" and issue["path"] == "/edges/3/label"
+    (issue,) = json.loads(
+        plz("validate", "-", data=json.dumps(spec).encode(), status=1)
+    )
+    assert (
+        issue["code"] == "duplicate_branch_label" and issue["path"] == "/edges/3/label"
+    )
 
 
 def test_bad_input_preserves_files(plz, tmp_path):

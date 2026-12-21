@@ -6,9 +6,7 @@ use plzdiagram_domains::{
         DOMAIN as ELECTRICAL_DOMAIN, ENDPOINT_PATTERN as ELECTRICAL_ENDPOINT_PATTERN, ID_PATTERN,
         catalog::{Argument, PARTS},
     },
-    flowchart::{
-        DOMAIN as FLOWCHART_DOMAIN, ENDPOINT_PATTERN as FLOWCHART_ENDPOINT_PATTERN, KINDS,
-    },
+    flowchart::{DOMAIN as FLOWCHART_DOMAIN, ID_PATTERN as FLOWCHART_ID_PATTERN, KINDS},
 };
 use schemars::{
     Schema, schema_for,
@@ -84,16 +82,18 @@ fn input_schema() -> Schema {
     flowchart["nodes"]["items"] = json!({"$ref": "#/$defs/FlowchartNode"});
     flowchart["edges"]["items"] = spec["$defs"]["Edge"].clone();
     for key in ["from", "to"] {
-        flowchart["edges"]["items"]["properties"][key]["pattern"] =
-            json!(FLOWCHART_ENDPOINT_PATTERN);
+        flowchart["edges"]["items"]["properties"][key]["pattern"] = json!(FLOWCHART_ID_PATTERN);
     }
     let mut node = spec["$defs"]["Node"].clone();
     node["description"] = json!(
         "Flowchart node. Use the node ID alone for transitions; start and end are rounded, process is a rectangle and decision is a diamond."
     );
-    node["properties"]["id"]["pattern"] = json!(ID_PATTERN);
+    node["properties"]["id"]["pattern"] = json!(FLOWCHART_ID_PATTERN);
     node["properties"]["type"]["enum"] = json!(KINDS);
-    node["properties"]["props"] = json!(false);
+    // Rust serializes empty maps. Reject every key, including in generated TypeScript.
+    node["properties"]["props"] = json!({
+        "title": "FlowchartProperties", "type": "object", "patternProperties": {".*": false}
+    });
     spec["$defs"]["FlowchartNode"] = node;
     spec["$defs"]["FlowchartSpec"] = json!({
         "type": "object", "properties": flowchart, "additionalProperties": false,

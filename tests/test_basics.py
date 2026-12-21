@@ -150,10 +150,22 @@ def test_endpoint_resolution(endpoint, code, repair):
 
 
 def test_flowchart_validation_and_example_schema():
-    spec = json.loads((ROOT / "examples/flowchart/review-loop.json").read_text(encoding="utf-8"))
+    spec = json.loads(
+        (ROOT / "examples/flowchart/review-loop.json").read_text(encoding="utf-8")
+    )
     assert validate(json.dumps(spec)) == []
     schema = json.loads((ROOT / "schemas/spec.schema.json").read_text(encoding="utf-8"))
     assert Draft202012Validator(schema).is_valid(spec)
+
+    # A resolved layout includes the empty property map from the Rust model.
+    spec["nodes"][0]["props"] = {}
+    assert Draft202012Validator(schema).is_valid(spec)
+    assert validate(json.dumps(spec)) == []
+    spec["nodes"][0]["props"]["direction"] = "down"
+    assert not Draft202012Validator(schema).is_valid(spec)
+    (issue,) = validate(json.dumps(spec))
+    assert (issue.code, issue.path) == ("unknown_property", "/nodes/0/props/direction")
+    del spec["nodes"][0]["props"]
 
     spec["nodes"][2]["type"] = "choice"
     spec["edges"][2]["label"] = "yes"
