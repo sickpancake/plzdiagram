@@ -76,6 +76,8 @@ its reading. In either mode a stated reading must fit the stated range.
 The validator also checks nominal DC meter ranges,
 resistor power, capacitor voltage and lamp voltage, and reports
 `incorrect_reading`, `meter_out_of_range` or `exceeds_component_rating`.
+Reading, range and rating comparisons use a relative tolerance of 0.1% at
+every scale, including nanoampere and picovolt measurements.
 It also rejects zero-resistance battery shorts (`short_circuit`). These are
 nominal textbook checks, not transient or SPICE simulation: capacitor charging,
 inductor current ramps, component tolerances, temperature and measurement noise
