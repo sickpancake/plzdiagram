@@ -87,6 +87,24 @@ def test_flowchart_render(plz, tmp_path):
     )
 
 
+def test_flowchart_edit_rejects_duplicate_branch_without_changing_source(plz):
+    plz("new", "review", "--domain", "flowchart")
+    plz("add", "check", "decision", "--label", "Ready?")
+    plz("add", "done", "end")
+    plz("connect", "check", "done", "--label", "yes")
+    before = plz("show")
+    (issue,) = json.loads(
+        plz("connect", "check", "check", "--label", " yes ", status=1)
+    )
+    assert (issue["code"], issue["path"]) == (
+        "duplicate_branch_label",
+        "/edges/1/label",
+    )
+    assert plz("show") == before
+    plz("connect", "check", "check", "--label", "no")
+    assert plz("render") == plz("-", data=plz("show"))
+
+
 def test_bad_input_preserves_files(plz, tmp_path):
     source = tmp_path / "source.json"
     source.write_bytes(LOOP.read_bytes())

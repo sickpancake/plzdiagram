@@ -218,6 +218,20 @@ plz use lamp
 plz --diagram second render --output second.svg
 ```
 
+#### Build a flowchart in short steps
+
+```sh
+plz new review --domain flowchart
+plz add check decision --label "Ready?"
+plz add done end
+plz connect check done --label yes
+plz connect check check --label no
+plz render -o review.svg
+```
+
+Use whole node IDs for transitions. Each named branch from the same decision
+needs a distinct label. Rejected edits leave the saved diagram intact.
+
 The current directory's `.plz/diagrams.db` holds the diagrams and selection
 between runs. `new` creates and selects a fresh name. `use` switches to an
 existing name. In separate terminals, pass `-d NAME` before a command to
