@@ -886,6 +886,7 @@ function propertiesEditor(node: NonNullable<ReturnType<typeof findNode>>): strin
 
 
 function nominalReading(node: NonNullable<ReturnType<typeof findNode>>): number | undefined {
+  if (node.props?.mode === "ac") return undefined;
   const values = latestOperatingPoint?.parts.find((part) => part.id === node.id);
   const reading =
     node.type === "ammeter"

@@ -68,8 +68,12 @@ genuinely floating regions are skipped. Unknown parts, nonlinear diodes,
 multiple batteries and unsupported topologies skip the exact calculation rather
 than guessing.
 
-When the circuit can be solved, the validator compares `reading_a` and
-`reading_v` with the nominal current or probe voltage, checks meter ranges,
+For meters in `dc` mode (the default), the validator compares `reading_a` and
+`reading_v` with the calculated current or probe voltage when available.
+In `ac` mode the meter still loads the circuit, but the DC model cannot predict
+its reading. In either mode a stated reading must fit the stated range.
+
+The validator also checks nominal DC meter ranges,
 resistor power, capacitor voltage and lamp voltage, and reports
 `incorrect_reading`, `meter_out_of_range` or `exceeds_component_rating`.
 It also rejects zero-resistance battery shorts (`short_circuit`). These are

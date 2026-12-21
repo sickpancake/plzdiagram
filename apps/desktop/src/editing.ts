@@ -333,7 +333,11 @@ export function quickFixForIssue(issue: Issue, spec: DiagramSpec | undefined): I
   const index = issue.path.match(/^\/nodes\/(\d+)/)?.[1];
   const node = index === undefined ? undefined : spec?.nodes[Number(index)];
   if (!node) return undefined;
-  if (issue.code === "incorrect_reading" && (node.type === "ammeter" || node.type === "voltmeter")) {
+  if (
+    issue.code === "incorrect_reading" &&
+    node.props?.mode !== "ac" &&
+    (node.type === "ammeter" || node.type === "voltmeter")
+  ) {
     return { action: "nominal-reading", nodeId: node.id, label: "Use nominal reading" };
   }
   if (issue.code === "unknown_component") {

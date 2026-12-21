@@ -605,6 +605,10 @@ fn reading_issue(
     )
 }
 
+pub(super) fn ac_mode(node: &Node) -> bool {
+    node.props.get("mode").and_then(|mode| mode.as_str()) == Some("ac")
+}
+
 fn check_meters(
     spec: &DiagramSpec,
     analysis: &Analysis,
@@ -612,6 +616,9 @@ fn check_meters(
     issues: &mut Vec<Issue>,
 ) {
     for (index, node) in spec.nodes.iter().enumerate() {
+        if ac_mode(node) {
+            continue;
+        }
         match node.kind.as_str() {
             "ammeter" => {
                 let Some(state) = analysis.parts.get(&index) else {

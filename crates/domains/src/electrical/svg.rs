@@ -488,6 +488,9 @@ fn measurement_summary(
         _ => None,
     };
     if let Some(nominal) = meter_reading {
+        if super::physics::ac_mode(node) {
+            return String::new();
+        }
         let key = if kind == "ammeter" {
             "reading_a"
         } else {

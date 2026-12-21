@@ -371,6 +371,21 @@ fn nominal_measurements_and_current_arrows_are_optional() {
     )
     .unwrap();
     assert!(corrected.contains("nominal 3 V"));
+    incorrect.spec.nodes[3]
+        .props
+        .insert("mode".into(), "ac".into());
+    let ac = draw_with_options(
+        &incorrect,
+        &Canvas::default(),
+        0.,
+        DrawingOptions {
+            show_measurements: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(!ac.contains("nominal 3 V"));
+    assert!(ac.contains("3 V · 3 mA"));
 }
 
 #[test]

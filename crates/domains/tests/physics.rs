@@ -64,6 +64,40 @@ fn correct_meter_readings_pass() {
 }
 
 #[test]
+fn ac_meters_keep_stated_ranges_and_loads_without_predicting_an_ac_reading() {
+    let mut spec = spec(include_str!("../../../examples/electrical/meters.json"));
+    for (index, reading, range) in [(1, "reading_a", "range_a"), (4, "reading_v", "range_v")] {
+        let props = &mut spec.nodes[index].props;
+        props.insert("mode".into(), "ac".into());
+        props.insert(reading.into(), 0.into());
+        props.insert(range.into(), 0.001.into());
+    }
+    spec.nodes[1]
+        .props
+        .insert("internal_resistance_ohm".into(), 150.into());
+    spec.nodes[4]
+        .props
+        .insert("input_resistance_ohm".into(), 300.into());
+    assert!(validate(&spec).is_empty());
+    assert_eq!(
+        nominal_operating_point(&spec).load_resistance_ohm,
+        Some(300.)
+    );
+    for (index, key) in [(1, "reading_a"), (4, "reading_v")] {
+        spec.nodes[index].props.insert(key.into(), 1.into());
+        assert_eq!(
+            issue(&spec),
+            (
+                "meter_out_of_range".into(),
+                format!("/nodes/{index}/props/{key}")
+            )
+        );
+        spec.nodes[index].props.remove(key);
+    }
+    assert!(validate(&spec).is_empty());
+}
+
+#[test]
 fn voltmeter_reading_must_match_the_nominal_divider_voltage() {
     let mut spec = spec(include_str!(
         "../../../examples/electrical/voltage-divider.json"
