@@ -16,6 +16,41 @@ use super::{
 const EPSILON: f64 = 1e-9;
 const TOLERANCE: f64 = 1e-3;
 
+/// Whether a nominal DC operating point could be calculated.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NominalStatus {
+    /// Some values or the supported circuit structure are missing.
+    Incomplete,
+    /// The ideal circuit shorts its battery.
+    Short,
+    /// Voltages and currents were calculated with ideal wires in DC steady state.
+    Complete,
+}
+
+/// Nominal values for one component, signed from its first catalog port to its second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NominalPartValues {
+    /// Index of the component in the input specification.
+    pub index: usize,
+    /// Voltage across the component in volts, when the operating point determines it.
+    pub voltage_v: Option<f64>,
+    /// Current entering the first catalog port in amperes, when determinate.
+    pub current_a: Option<f64>,
+}
+
+/// A nominal textbook DC operating point, not a transient or nonlinear simulation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NominalOperatingPoint {
+    /// Whether the values are complete, unavailable, or represent a short.
+    pub status: NominalStatus,
+    /// Calculated values by input component.
+    pub parts: Vec<NominalPartValues>,
+    /// Potential of each wire's net in volts, aligned with the input edges.
+    pub wire_voltages: Vec<Option<f64>>,
+    /// Finite equivalent resistance of the external load in ohms, when there is one.
+    pub load_resistance_ohm: Option<f64>,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Load {
     Unknown,
@@ -55,6 +90,7 @@ struct PartState {
 struct Analysis {
     voltages: BTreeMap<usize, f64>,
     parts: BTreeMap<usize, PartState>,
+    battery: Option<PartState>,
 }
 
 enum OperatingPoint {
@@ -65,6 +101,7 @@ enum OperatingPoint {
     Complete {
         analysis: Analysis,
         circuit: Circuit,
+        load_resistance: Option<f64>,
     },
 }
 
@@ -117,6 +154,14 @@ fn load(tree: &Tree, spec: &DiagramSpec) -> Load {
 }
 
 fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
+    let Ok(circuit) = connect(spec) else {
+        return OperatingPoint::Incomplete;
+    };
+    let Ok(tree) = reduce(spec, &circuit) else {
+        return OperatingPoint::Incomplete;
+    };
+    check_diode_protection(spec, &tree, issues);
+
     let batteries: Vec<_> = spec
         .nodes
         .iter()
@@ -132,13 +177,6 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
     if source_voltage <= EPSILON {
         return OperatingPoint::Incomplete;
     }
-    let Ok(circuit) = connect(spec) else {
-        return OperatingPoint::Incomplete;
-    };
-    let Ok(tree) = reduce(spec, &circuit) else {
-        return OperatingPoint::Incomplete;
-    };
-    check_diode_protection(spec, &tree, issues);
     let load_resistance = match load(&tree, spec) {
         Load::Ohms(resistance) => resistance,
         Load::Open => {
@@ -147,8 +185,17 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
                 .voltages
                 .insert(circuit.net((battery, 0)), source_voltage);
             analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
+            analysis.battery = Some(PartState {
+                voltage: source_voltage,
+                current: Some(0.0),
+                entry: 0,
+            });
             assign_open(&tree, spec, &circuit, source_voltage, 0.0, &mut analysis);
-            return OperatingPoint::Complete { analysis, circuit };
+            return OperatingPoint::Complete {
+                analysis,
+                circuit,
+                load_resistance: None,
+            };
         }
         Load::Unknown => return OperatingPoint::Incomplete,
     };
@@ -168,6 +215,11 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         .voltages
         .insert(circuit.net((battery, 0)), terminal_voltage);
     analysis.voltages.insert(circuit.net((battery, 1)), 0.0);
+    analysis.battery = Some(PartState {
+        voltage: terminal_voltage,
+        current: Some(-current),
+        entry: 0,
+    });
     assign(
         &tree,
         spec,
@@ -177,7 +229,11 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
         Some(current),
         &mut analysis,
     );
-    OperatingPoint::Complete { analysis, circuit }
+    OperatingPoint::Complete {
+        analysis,
+        circuit,
+        load_resistance: Some(load_resistance),
+    }
 }
 
 fn has_unknown_part(tree: &Tree, spec: &DiagramSpec) -> bool {
@@ -840,6 +896,76 @@ fn check_diode_protection(spec: &DiagramSpec, tree: &Tree, issues: &mut Vec<Issu
     }
 }
 
+/// Calculate the nominal DC operating point exposed to viewers.
+///
+/// The calculation is the same idealized linear steady-state model used by
+/// validation. Unknown nonlinear parts and unsupported topology return
+/// [`NominalStatus::Incomplete`] rather than invented values.
+pub fn nominal_operating_point(spec: &DiagramSpec) -> NominalOperatingPoint {
+    let mut issues = Vec::new();
+    match solve(spec, &mut issues) {
+        OperatingPoint::Incomplete => NominalOperatingPoint {
+            status: NominalStatus::Incomplete,
+            parts: Vec::new(),
+            wire_voltages: vec![None; spec.edges.len()],
+            load_resistance_ohm: None,
+        },
+        OperatingPoint::Short { .. } => NominalOperatingPoint {
+            status: NominalStatus::Short,
+            parts: Vec::new(),
+            wire_voltages: vec![None; spec.edges.len()],
+            load_resistance_ohm: None,
+        },
+        OperatingPoint::Complete {
+            analysis,
+            circuit,
+            load_resistance,
+        } => {
+            let parts = spec
+                .nodes
+                .iter()
+                .enumerate()
+                .filter_map(|(index, node)| {
+                    let state = if node.kind == "battery" {
+                        analysis.battery
+                    } else {
+                        analysis.parts.get(&index).copied()
+                    };
+                    if let Some(state) = state {
+                        let sign = if state.entry == 0 { 1.0 } else { -1.0 };
+                        return Some(NominalPartValues {
+                            index,
+                            voltage_v: Some(state.voltage * sign),
+                            current_a: state.current.map(|current| current * sign),
+                        });
+                    }
+                    if node.kind == "voltmeter" {
+                        let positive = analysis.voltages.get(&circuit.net((index, 0))).copied();
+                        let negative = analysis.voltages.get(&circuit.net((index, 1))).copied();
+                        if let (Some(positive), Some(negative)) = (positive, negative) {
+                            return Some(NominalPartValues {
+                                index,
+                                voltage_v: Some(positive - negative),
+                                current_a: None,
+                            });
+                        }
+                    }
+                    None
+                })
+                .collect();
+            let wire_voltages = (0..spec.edges.len())
+                .map(|wire| analysis.voltages.get(&circuit.wire_net(wire)).copied())
+                .collect();
+            NominalOperatingPoint {
+                status: NominalStatus::Complete,
+                parts,
+                wire_voltages,
+                load_resistance_ohm: load_resistance,
+            }
+        }
+    }
+}
+
 pub(super) fn check(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
     check_stated_meter_ranges(spec, issues);
     match solve(spec, issues) {
@@ -855,7 +981,9 @@ pub(super) fn check(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
                 "Add a resistor or another current-limiting part in series, or open the switch.",
             ));
         }
-        OperatingPoint::Complete { analysis, circuit } => {
+        OperatingPoint::Complete {
+            analysis, circuit, ..
+        } => {
             check_ratings(spec, &analysis, issues);
             check_meters(spec, &analysis, &circuit, issues);
         }

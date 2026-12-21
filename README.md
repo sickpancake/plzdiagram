@@ -33,11 +33,31 @@ and retries outside the project.
 
 **Current status** — The Python library and CLI check JSON structure,
 duplicate node IDs, missing node references and electrical pins, properties,
-meter wiring and nominal DC circuit checks.
-The desktop project builds a minimal window. The Rust core can lay out electrical
-series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
-diagrams and renders SVG through the same Rust code; the desktop app does not render yet. Other layouts, additional domain rules, viewer
-drawing and inspection are planned. The geometry files in [tests/contracts](tests/contracts)
+meter wiring and nominal DC circuit checks. Nominal physics problems are
+diagnostics: a structurally valid circuit still lays out and renders while they
+are shown.
+The Rust core can lay out electrical series-parallel circuits, including ladder rungs, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz` CLI saves named
+diagrams and renders SVG through the same Rust code. The desktop app renders
+electrical circuits with a JSON editor, examples, diagnostics, pan/zoom and a
+component inspector. Diagnostics highlight affected symbols, and clicking one selects
+the component and exact JSON key when one is known. It autosaves the open document,
+inserts branch parts, batteries or ammeters on a chosen series pin, inserts branch
+parts or voltmeters across a part in parallel (with the voltmeter `across` path
+filled in), taps a chosen pin with a ground symbol, duplicates branch parts in
+parallel, deletes, rotates or replaces parts, renames them while updating wire and
+meter references, edits labels and catalog properties with engineering-unit suffixes, labels the selected part's pins,
+and shows nominal DC voltage,
+current, power, pin potentials and resistor rating use when the linear circuit can be
+solved, including a whole-circuit power balance and equivalent load. Optional drawing annotations show those values,
+conventional current direction arrows and voltage-colored wires, and can be embedded in SVG, PNG and PDF
+exports. Clicking a preview wire reports its exact nominal potential, common validation findings offer one-click repairs,
+and solved circuits can copy a plain-text operating summary. Presentation
+settings can show the document title, increase text size or use high contrast. It
+inserts parts with sensible editable starting values and supports undo/redo,
+starts a simple editable series circuit, opens spec JSON files in a native picker, tracks unsaved changes, prompts before replacing unsaved work, reverts to the
+saved file, saves back to the chosen path, and exports SVG, PNG, vector PDF or
+resolved layout JSON through native save dialogs. Other layouts, additional
+domain rules and freeform visual editing are planned. The geometry files in [tests/contracts](tests/contracts)
 are hand-written interface examples.
 
 ## Architecture
@@ -82,7 +102,9 @@ cargo run --bin render -- examples/electrical/series-loop.json out.pdf --margin 
 | --- | --- | --- |
 | Series LED | [JSON](examples/electrical/series-loop.json) | [SVG](examples/electrical/series-loop.svg) |
 | Parallel LEDs | [JSON](examples/electrical/parallel.json) | [SVG](examples/electrical/parallel.svg) |
+| Parallel resistors | [JSON](examples/electrical/parallel-resistors.json) | [SVG](examples/electrical/parallel-resistors.svg) |
 | Voltage divider | [JSON](examples/electrical/voltage-divider.json) | [SVG](examples/electrical/voltage-divider.svg) |
+| Loaded battery | [JSON](examples/electrical/loaded-battery.json) | [SVG](examples/electrical/loaded-battery.svg) |
 | RC circuit | [JSON](examples/electrical/rc.json) | [SVG](examples/electrical/rc.svg) |
 | Ammeter and voltmeter | [JSON](examples/electrical/meters.json) | [SVG](examples/electrical/meters.svg) |
 
@@ -99,8 +121,7 @@ limits and generated examples.
 For multiple batteries, the first battery in node order anchors the left side.
 Grounding a battery’s negative pin selects it as the reference instead.
 Additional batteries can sit in series or in parallel. Their pin connections
-set their orientation. The validator makes nominal DC steady-state checks when
-enough values are present; it is not a transient or SPICE simulator.
+set their orientation. The renderer does not simulate current or voltage.
 
 ### Python library and CLI
 
@@ -242,8 +263,9 @@ npm test
 npm run tauri -- build --debug --no-bundle -- --locked
 ```
 
-Use `npm run tauri -- dev` for a local development window. The scaffold
-does not select a 2D or 3D rendering library. Future performance checks
+Use `npm run tauri -- dev` for a local development window. The app uses the
+Rust electrical layout and SVG renderer directly; the TypeScript shell handles
+editing, diagnostics, pan/zoom and inspection. Future performance checks
 should measure time to the first usable diagram, memory, and frame times
 during pan, zoom and rotation on each platform.
 

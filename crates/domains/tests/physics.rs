@@ -1,4 +1,5 @@
 use plzdiagram_core::DiagramSpec;
+use plzdiagram_domains::electrical::{NominalStatus, layout::layout, nominal_operating_point};
 use plzdiagram_domains::validate;
 
 fn spec(text: &str) -> DiagramSpec {
@@ -9,6 +10,49 @@ fn issue(spec: &DiagramSpec) -> (String, String) {
     let issues = validate(spec);
     assert_eq!(issues.len(), 1, "{issues:?}");
     (issues[0].code.into(), issues[0].path.clone())
+}
+
+#[test]
+fn nominal_operating_point_reports_component_voltage_current_and_meter_voltage() {
+    let spec = spec(include_str!(
+        "../../../examples/electrical/voltage-divider.json"
+    ));
+    let point = nominal_operating_point(&spec);
+    assert_eq!(point.status, NominalStatus::Complete);
+    assert_eq!(point.parts.len(), 4);
+
+    let battery = point.parts.iter().find(|part| part.index == 0).unwrap();
+    assert!((battery.voltage_v.unwrap() - 6.0).abs() < 1e-9);
+    assert!((battery.current_a.unwrap() + 0.003).abs() < 1e-9);
+
+    let first = point.parts.iter().find(|part| part.index == 1).unwrap();
+    assert!((first.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+    assert!((first.current_a.unwrap() - 0.003).abs() < 1e-9);
+
+    let second = point.parts.iter().find(|part| part.index == 2).unwrap();
+    assert!((second.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+    assert!((second.current_a.unwrap() - 0.003).abs() < 1e-9);
+
+    let meter = point.parts.iter().find(|part| part.index == 3).unwrap();
+    assert!((meter.voltage_v.unwrap() - 3.0).abs() < 1e-9);
+    assert_eq!(meter.current_a, Some(0.0));
+
+    assert_eq!(point.load_resistance_ohm, Some(2000.0));
+    assert_eq!(point.wire_voltages.len(), spec.edges.len());
+    for (actual, expected) in point.wire_voltages.iter().zip([6.0, 3.0, 0.0, 3.0, 0.0]) {
+        assert!((actual.unwrap() - expected).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn nominal_operating_point_is_incomplete_for_nonlinear_unknown_loads() {
+    let spec = spec(include_str!(
+        "../../../examples/electrical/series-loop.json"
+    ));
+    assert_eq!(
+        nominal_operating_point(&spec).status,
+        NominalStatus::Incomplete
+    );
 }
 
 #[test]
@@ -31,6 +75,10 @@ fn voltmeter_reading_must_match_the_nominal_divider_voltage() {
             "incorrect_reading".into(),
             "/nodes/3/props/reading_v".into()
         )
+    );
+    assert!(
+        layout(&spec).is_ok(),
+        "physics warnings must not block geometry"
     );
 }
 
@@ -407,6 +455,42 @@ fn forward_led_needs_a_series_current_limit() {
     assert_eq!(
         issue(&zero),
         ("missing_current_limit".into(), "/nodes/2".into())
+    );
+}
+
+#[test]
+fn diode_protection_still_runs_with_two_powered_batteries() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9}},
+        {"id":"D1","type":"led"},
+        {"id":"B2","type":"battery","props":{"voltage_v":9}}
+        ],"edges":[
+        {"from":"B1.positive","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B2.positive"},
+        {"from":"B2.negative","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&spec),
+        ("missing_current_limit".into(), "/nodes/1".into())
+    );
+}
+
+#[test]
+fn diode_protection_still_runs_without_a_battery_voltage() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery"},
+        {"id":"D1","type":"led"}
+        ],"edges":[
+        {"from":"B1.positive","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&spec),
+        ("missing_current_limit".into(), "/nodes/1".into())
     );
 }
 

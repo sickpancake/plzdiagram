@@ -1,6 +1,9 @@
 //! Electrical input checks. Layout is still independent of validation.
 pub mod catalog;
 mod physics;
+pub use physics::{
+    NominalOperatingPoint, NominalPartValues, NominalStatus, nominal_operating_point,
+};
 mod topology;
 pub use catalog::CATALOG;
 use plzdiagram_core::{DiagramSpec, Issue, Node};
@@ -42,7 +45,35 @@ fn issue(
     }
 }
 
+pub(super) fn engineering_text(value: f64, unit: &str) -> String {
+    let (scale, prefix) = match value.abs() {
+        0.0 => (1., ""),
+        n if n >= 1e6 => (1e6, "M"),
+        n if n >= 1e3 => (1e3, "k"),
+        n if n >= 1. => (1., ""),
+        n if n >= 1e-3 => (1e-3, "m"),
+        n if n >= 1e-6 => (1e-6, "µ"),
+        n if n >= 1e-9 => (1e-9, "n"),
+        n if n >= 1e-12 => (1e-12, "p"),
+        _ => return format!("{value:e} {unit}"),
+    };
+    let number = format!("{:.6}", value / scale);
+    format!(
+        "{} {prefix}{unit}",
+        number.trim_end_matches('0').trim_end_matches('.')
+    )
+}
+
 pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_checks(spec, issues, true);
+}
+
+/// Validation needed before geometry, excluding nominal physics plausibility checks.
+pub(super) fn validate_structure(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
+    validate_checks(spec, issues, false);
+}
+
+fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics: bool) {
     for (index, node) in spec.nodes.iter().enumerate() {
         if !valid_id(&node.id) {
             issues.push(issue(
@@ -71,7 +102,7 @@ pub(super) fn validate(spec: &DiagramSpec, issues: &mut Vec<Issue>) {
     if issues.is_empty() {
         topology::check(spec, issues);
     }
-    if issues.is_empty() {
+    if include_physics && issues.is_empty() {
         physics::check(spec, issues);
     }
 }

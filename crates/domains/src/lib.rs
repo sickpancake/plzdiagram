@@ -14,8 +14,15 @@ pub const BUILTINS: [Builtin; 3] = [flowchart::DOMAIN, electrical::DOMAIN, math:
 
 /// Render a spec using the built-in layout and report paths relative to the input.
 pub fn render_svg(spec: &DiagramSpec) -> Result<Vec<u8>, Vec<Issue>> {
-    use electrical::{DOMAIN, layout::layout, svg::SvgExporter};
-    use plzdiagram_core::{ExportFormat, Exporter};
+    render_svg_with_options(spec, electrical::svg::DrawingOptions::default())
+}
+
+/// Render a spec with presentation options and report paths relative to the input.
+pub fn render_svg_with_options(
+    spec: &DiagramSpec,
+    options: electrical::svg::DrawingOptions<'_>,
+) -> Result<Vec<u8>, Vec<Issue>> {
+    use electrical::{DOMAIN, layout::layout};
 
     if spec.domain != DOMAIN.id {
         return Err(vec![Issue {
@@ -32,8 +39,8 @@ pub fn render_svg(spec: &DiagramSpec) -> Result<Vec<u8>, Vec<Issue>> {
         }]);
     }
     let resolved = layout(spec)?;
-    SvgExporter
-        .export(&resolved, ExportFormat::Svg)
+    electrical::svg::draw_with_options(&resolved, &crate::svg::Canvas::default(), 0.0, options)
+        .map(String::into_bytes)
         .map_err(|mut issue| {
             if let Some(path) = issue.path.strip_prefix("/spec/") {
                 issue.path = format!("/{path}");

@@ -31,9 +31,10 @@ Built:
   per spec edge. Bridges, dead ends, separate loops, shorted parts or battery, dangling
   pins return `unsupported_topology`. The first battery anchors the loop unless
   a different negative terminal is grounded. Other batteries keep their pin
-  orientation as two-pin elements. Ground taps share the return rail.
+  orientation as two-pin elements. Ground taps share the return rail. Nominal
+  physics findings do not block layout or rendering of a structurally valid circuit.
   The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
-  The desktop app and `Builtin::engine` are still pending.
+  `Builtin::engine` is still pending.
 - Export resolved layouts via `plzdiagram_export::ExportOptions` (core `Exporter`).
   Rust `render` supports SVG, PNG, PDF and resolved layout JSON. The drawing
   formats share `electrical::svg`. Keep the default SVG byte-stable against
@@ -44,10 +45,24 @@ Built:
   JSON, stdin or named diagrams in the current directory's `.plz/diagrams.db`.
   Use new, use, list, show, add and connect for incremental editing. See README.md.
 - Generated JSON Schemas (`schemas/`) and TypeScript types for the desktop app.
-- Tauri 2 desktop app that opens a minimal window.
+- Tauri 2 desktop app that renders electrical circuits through the Rust core, with
+  examples, JSON editing, clickable diagnostics that reveal the exact JSON key, pan/zoom,
+  autosave with unsaved-change state and replacement prompts, SVG/PNG/PDF/layout export,
+  native spec open/save and drag-and-drop opening, pin-targeted series insertion for branch parts, batteries and
+  ammeters, parallel insertion for branch parts and voltmeters (including the measured
+  `across` path), ground taps on a chosen pin, parallel branch duplication,
+  deletion/rotation/replacement, reference-safe renaming, undo/redo and a component
+  inspector that edits labels and catalog-backed properties with engineering-unit suffixes, labels selected-part pins and shows nominal
+  DC operating-point values, pin potentials and resistor rating use plus whole-circuit
+  power balance and equivalent load when the ideal linear circuit can be solved. Optional drawing annotations show those values,
+  conventional current direction arrows and voltage-colored wires, and can be
+  embedded in SVG, PNG and PDF exports. Presentation settings control the document title,
+  text size and contrast in the preview and exports. Inserted parts receive sensible editable
+  starting values. A starter series circuit bootstraps new documents. The JSON editor can collapse for a larger canvas, and clicking a preview wire reports its exact nominal potential. Common validation findings offer one-click repairs,
+  and solved circuits can copy a plain-text operating summary.
 
 Planned, not built: non-series-parallel circuits (bridges), other domains' layout, domain
-rules, drawing in the viewer, and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
+rules, freeform visual editing in the viewer and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.
 Electrical circuits is the first domain to build (team decision, 2026-12-12).
 The old Pydantic models, catalog loader and MCP placeholder were
@@ -82,7 +97,7 @@ python/plzdiagram/ Python: __init__.py (validate, Issue), cli.py, workspace.py
 apps/desktop/      Tauri 2 app: src-tauri/ (Rust), src/ (TypeScript, Vite),
                    src/generated/ (types made from the schemas)
 schemas/           spec.schema.json, layout.schema.json (generated) + README on coordinates
-examples/          hello.json, electrical/meters.json, series-loop.json and parallel.json (+ .svg golden files)
+examples/          hello.json, electrical/meters.json, series-loop.json, parallel.json, parallel-resistors.json and loaded-battery.json (+ .svg golden files)
                    broken/: five demo circuits with one mistake each + expected issues
 tests/             Python tests; tests/contracts/ hand-written JSON fixtures
 ```
