@@ -27,6 +27,7 @@ export interface CatalogProperty {
 }
 
 export interface CatalogPart {
+  domain: string;
   kind: string;
   ports: string[];
   properties: CatalogProperty[];

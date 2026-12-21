@@ -1,5 +1,6 @@
 use plzdiagram_core::{Geometry, ResolvedLayout};
 use plzdiagram_domains::electrical::layout::layout;
+use plzdiagram_domains::flowchart::layout::layout as flowchart_layout;
 use plzdiagram_export::{Canvas, ExportError, ExportFormat::*, ExportOptions, Exporter};
 use resvg::tiny_skia::Pixmap;
 
@@ -101,6 +102,23 @@ fn json_round_trips_both_contracts_and_metadata() {
             );
         }
     }
+}
+
+#[test]
+fn flowchart_exports_use_the_shared_formats() {
+    let spec =
+        serde_json::from_str(include_str!("../../../examples/flowchart/review-loop.json")).unwrap();
+    let scene = flowchart_layout(&spec).unwrap();
+    let options = ExportOptions::default();
+    let svg = options.export(&scene, Svg).unwrap();
+    assert!(String::from_utf8(svg).unwrap().contains("flowchart-arrow"));
+    let png = options.export(&scene, Png).unwrap();
+    assert!(Pixmap::decode_png(&png).unwrap().width() > 0);
+    let json = options.export(&scene, LayoutJson).unwrap();
+    let restored: ResolvedLayout = serde_json::from_slice(&json).unwrap();
+    restored.check_geometry().unwrap();
+    let pdf = options.export(&scene, Pdf).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
 }
 
 #[test]

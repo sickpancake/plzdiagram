@@ -3,7 +3,7 @@
 use std::{collections::BTreeSet, io, path::Path, process::ExitCode};
 
 use plzdiagram_core::{DiagramSpec, Issue};
-use plzdiagram_domains::electrical::{DOMAIN, layout::layout};
+use plzdiagram_domains::resolve_layout;
 use plzdiagram_export::{ExportError, ExportFormat, ExportOptions};
 use same_file::Handle;
 
@@ -108,21 +108,7 @@ fn render(input: &str, output: &str, format: ExportFormat, options: ExportOption
             Ok(Err(error)) => return fail(&format!("{input} is not a valid spec: {error}")),
             Err(error) => return fail(&format!("cannot read {input}: {error}")),
         };
-    if spec.domain != DOMAIN.id {
-        return issues(&[Issue {
-            code: "unsupported_domain",
-            path: "/domain".into(),
-            message: format!(
-                "render draws '{}' diagrams only, not '{}'.",
-                DOMAIN.id, spec.domain
-            ),
-            hint: format!(
-                "Set /domain to '{}' or use a domain that has a renderer.",
-                DOMAIN.id
-            ),
-        }]);
-    }
-    let resolved = match layout(&spec) {
+    let resolved = match resolve_layout(&spec) {
         Ok(layout) => layout,
         Err(found) => return issues(&found),
     };

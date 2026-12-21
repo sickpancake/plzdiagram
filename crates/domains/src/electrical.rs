@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 use crate::Builtin;
+use crate::input::{closest_kind, issue, valid_id};
 use catalog::{Argument, PARTS, Part};
 
 pub mod layout;
@@ -23,27 +24,6 @@ pub const DOMAIN: Builtin = Builtin {
 
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
 pub const ENDPOINT_PATTERN: &str = r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?$";
-
-fn valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-}
-
-fn issue(
-    code: &'static str,
-    path: String,
-    message: impl Into<String>,
-    hint: impl Into<String>,
-) -> Issue {
-    Issue {
-        code,
-        path,
-        message: message.into(),
-        hint: hint.into(),
-    }
-}
 
 pub(super) fn engineering_text(value: f64, unit: &str) -> String {
     let (scale, prefix) = match value.abs() {
@@ -87,7 +67,7 @@ fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics:
             check_props(index, node, part, issues);
         } else {
             let kinds = PARTS.iter().map(|p| p.kind).collect::<Vec<_>>().join(", ");
-            let hint = match closest_kind(&node.kind) {
+            let hint = match closest_kind(&node.kind, PARTS.iter().map(|p| p.kind)) {
                 Some(kind) => format!("Did you mean '{kind}'? Otherwise choose one of {kinds}."),
                 None => format!("Choose one of {kinds}."),
             };
@@ -105,43 +85,6 @@ fn validate_checks(spec: &DiagramSpec, issues: &mut Vec<Issue>, include_physics:
     if include_physics && issues.is_empty() {
         physics::check(spec, issues);
     }
-}
-
-/// The catalog type within two edits of `kind`, ignoring case, if exactly one is closest.
-fn closest_kind(kind: &str) -> Option<&'static str> {
-    let kind = kind.to_ascii_lowercase();
-    let mut best: Option<(usize, &'static str)> = None;
-    let mut tied = false;
-    for part in PARTS {
-        let distance = edit_distance(&kind, part.kind);
-        match best {
-            Some((d, _)) if distance > d => {}
-            Some((d, _)) if distance == d => tied = true,
-            _ => {
-                best = Some((distance, part.kind));
-                tied = false;
-            }
-        }
-    }
-    best.filter(|&(d, _)| d <= 2 && !tied).map(|(_, kind)| kind)
-}
-
-/// Levenshtein distance over characters.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
-            let above = row[j + 1];
-            row[j + 1] = (above + 1)
-                .min(row[j] + 1)
-                .min(diagonal + usize::from(ca != cb));
-            diagonal = above;
-        }
-    }
-    row[b.len()]
 }
 
 fn check_props(index: usize, node: &Node, part: &Part, issues: &mut Vec<Issue>) {
@@ -232,18 +175,4 @@ const LABEL_GAP: f64 = 4.0;
 
 fn label_width(text: &str) -> f64 {
     text.chars().count() as f64 * LABEL_FONT
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn misspelled_types_suggest_the_closest_part() {
-        assert_eq!(closest_kind("resister"), Some("resistor"));
-        assert_eq!(closest_kind("Battery"), Some("battery"));
-        assert_eq!(closest_kind("bulb"), None);
-        assert_eq!(edit_distance("", "led"), 3);
-        assert_eq!(edit_distance("lamp", "lamp"), 0);
-    }
 }

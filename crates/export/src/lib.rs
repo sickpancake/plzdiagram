@@ -8,8 +8,8 @@ use std::{
 
 pub use plzdiagram_core::{ExportFormat, Exporter};
 use plzdiagram_core::{Issue, ResolvedLayout};
-use plzdiagram_domains::electrical;
-pub use plzdiagram_domains::{electrical::svg::DrawingOptions, svg::Canvas};
+pub use plzdiagram_domains::svg::{Canvas, DrawingOptions};
+use plzdiagram_domains::{electrical, flowchart};
 use resvg::{tiny_skia, usvg};
 use same_file::Handle;
 
@@ -102,20 +102,29 @@ impl ExportOptions {
                 "use --pretty only with layout JSON".into(),
             ));
         }
-        if layout.spec.domain != electrical::DOMAIN.id {
-            return Err(ExportError::Diagram(Issue {
-                code: "unsupported_domain",
-                path: "/spec/domain".into(),
-                message: format!("No drawing renderer for '{}'.", layout.spec.domain),
-                hint: "Export resolved JSON or select the electrical domain.".into(),
-            }));
+        let svg = match layout.spec.domain.as_str() {
+            domain if domain == electrical::DOMAIN.id => electrical::svg::draw_with_options(
+                layout,
+                &self.canvas,
+                self.pdf_margin * 96.0 / 72.0,
+                options,
+            ),
+            domain if domain == flowchart::DOMAIN.id => flowchart::svg::draw_with_options(
+                layout,
+                &self.canvas,
+                self.pdf_margin * 96.0 / 72.0,
+                options,
+            ),
+            domain => {
+                return Err(ExportError::Diagram(Issue {
+                    code: "unsupported_domain",
+                    path: "/spec/domain".into(),
+                    message: format!("No drawing renderer for '{domain}'."),
+                    hint: "Export resolved JSON or select the electrical or flowchart domain."
+                        .into(),
+                }));
+            }
         }
-        let svg = electrical::svg::draw_with_options(
-            layout,
-            &self.canvas,
-            self.pdf_margin * 96.0 / 72.0,
-            options,
-        )
         .map_err(|issue| {
             if issue.code == "invalid_option" {
                 ExportError::Options(format!("{}: {}", issue.path, issue.hint))

@@ -1,9 +1,12 @@
 use std::{fs, path::Path};
 
 use plzdiagram_core::{DiagramSpec, ResolvedLayout};
-use plzdiagram_domains::electrical::{
-    DOMAIN, ENDPOINT_PATTERN, ID_PATTERN,
-    catalog::{Argument, PARTS},
+use plzdiagram_domains::{
+    electrical::{
+        DOMAIN as ELECTRICAL_DOMAIN, ENDPOINT_PATTERN as ELECTRICAL_ENDPOINT_PATTERN, ID_PATTERN,
+        catalog::{Argument, PARTS},
+    },
+    flowchart::{DOMAIN as FLOWCHART_DOMAIN, ID_PATTERN as FLOWCHART_ID_PATTERN, KINDS},
 };
 use schemars::{
     Schema, schema_for,
@@ -30,12 +33,14 @@ fn argument(arg: Argument) -> Value {
 fn input_schema() -> Schema {
     let mut schema = schema_for!(DiagramSpec);
     let spec = schema.as_object_mut().unwrap();
+
     let mut electrical = spec["properties"].clone();
-    electrical["domain"] = json!({"enum": [DOMAIN.id]});
+    electrical["domain"] = json!({"enum": [ELECTRICAL_DOMAIN.id]});
     electrical["nodes"]["items"] = json!({"$ref": "#/$defs/ElectricalNode"});
     electrical["edges"]["items"] = spec["$defs"]["Edge"].clone();
     for key in ["from", "to"] {
-        electrical["edges"]["items"]["properties"][key]["pattern"] = json!(ENDPOINT_PATTERN);
+        electrical["edges"]["items"]["properties"][key]["pattern"] =
+            json!(ELECTRICAL_ENDPOINT_PATTERN);
     }
     let mut variants = Vec::new();
     for part in PARTS {
@@ -71,11 +76,43 @@ fn input_schema() -> Schema {
         "type": "object", "properties": electrical, "additionalProperties": false,
         "required": spec["required"]
     });
-    spec.insert(
-        "if".into(),
-        json!({"properties": {"domain": {"const": DOMAIN.id}}}),
+
+    let mut flowchart = spec["properties"].clone();
+    flowchart["domain"] = json!({"enum": [FLOWCHART_DOMAIN.id]});
+    flowchart["nodes"]["items"] = json!({"$ref": "#/$defs/FlowchartNode"});
+    flowchart["edges"]["items"] = spec["$defs"]["Edge"].clone();
+    for key in ["from", "to"] {
+        flowchart["edges"]["items"]["properties"][key]["pattern"] = json!(FLOWCHART_ID_PATTERN);
+    }
+    let mut node = spec["$defs"]["Node"].clone();
+    node["description"] = json!(
+        "Flowchart node. Use the node ID alone for transitions; start and end are rounded, process is a rectangle and decision is a diamond."
     );
-    spec.insert("then".into(), json!({"$ref": "#/$defs/ElectricalSpec"}));
+    node["properties"]["id"]["pattern"] = json!(FLOWCHART_ID_PATTERN);
+    node["properties"]["type"]["enum"] = json!(KINDS);
+    // Rust serializes empty maps. Reject every key, including in generated TypeScript.
+    node["properties"]["props"] = json!({
+        "title": "FlowchartProperties", "type": "object", "patternProperties": {".*": false}
+    });
+    spec["$defs"]["FlowchartNode"] = node;
+    spec["$defs"]["FlowchartSpec"] = json!({
+        "type": "object", "properties": flowchart, "additionalProperties": false,
+        "required": spec["required"]
+    });
+
+    spec.insert(
+        "allOf".into(),
+        json!([
+            {
+                "if": {"properties": {"domain": {"const": ELECTRICAL_DOMAIN.id}}},
+                "then": {"$ref": "#/$defs/ElectricalSpec"}
+            },
+            {
+                "if": {"properties": {"domain": {"const": FLOWCHART_DOMAIN.id}}},
+                "then": {"$ref": "#/$defs/FlowchartSpec"}
+            }
+        ]),
+    );
     schema
 }
 

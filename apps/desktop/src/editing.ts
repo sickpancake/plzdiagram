@@ -325,6 +325,22 @@ export function starterSpec(): DiagramSpec {
   };
 }
 
+export function starterFlowchartSpec(): DiagramSpec {
+  return {
+    domain: "flowchart",
+    title: "Simple flowchart",
+    nodes: [
+      { id: "start", type: "start", label: "Start" },
+      { id: "work", type: "process", label: "Do work" },
+      { id: "end", type: "end", label: "End" },
+    ],
+    edges: [
+      { from: "start", to: "work" },
+      { from: "work", to: "end" },
+    ],
+  };
+}
+
 export type IssueQuickFix =
   | { action: "nominal-reading"; nodeId: string; label: string }
   | { action: "replace-kind"; nodeId: string; kind: string; label: string };
@@ -704,6 +720,13 @@ export function updateSpecTitle(source: DiagramSpec, title: string): DiagramSpec
   } else {
     delete spec.title;
   }
+  return spec;
+}
+
+export function updateNodeKind(source: DiagramSpec, id: string, kind: string): DiagramSpec {
+  const spec = copySpec(source);
+  const node = spec.nodes.find((item) => item.id === id);
+  if (node) node.type = kind;
   return spec;
 }
 

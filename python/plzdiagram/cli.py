@@ -32,7 +32,7 @@ def parse_args(argv):
     connect.add_argument("end", metavar="TO")
     connect.add_argument("--label")
     check = commands.add_parser("validate", help="print processor issues as JSON")
-    render = commands.add_parser("render", help="render an electrical circuit as SVG")
+    render = commands.add_parser("render", help="render a supported diagram as SVG")
     for command in (check, render):
         command.add_argument("spec", nargs="?", help="file, JSON or -")
     render.add_argument("-o", "--output", type=Path, help="SVG file (default: stdout)")

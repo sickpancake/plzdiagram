@@ -152,7 +152,8 @@ export function formatSpec(source: string): string | undefined {
 export function counts(spec: DiagramSpec | undefined): string {
   if (!spec || !Array.isArray(spec.nodes)) return "No valid spec";
   const edges = Array.isArray(spec.edges) ? spec.edges.length : 0;
-  return `${spec.nodes.length} node${spec.nodes.length === 1 ? "" : "s"} · ${edges} wire${edges === 1 ? "" : "s"}`;
+  const edgeName = spec.domain === "flowchart" ? "transition" : "wire";
+  return `${spec.nodes.length} node${spec.nodes.length === 1 ? "" : "s"} · ${edges} ${edgeName}${edges === 1 ? "" : "s"}`;
 }
 
 export function findNode(

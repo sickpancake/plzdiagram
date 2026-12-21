@@ -57,7 +57,7 @@ fn render_svg(source: &str, options: Option<DrawingSettings>) -> Result<String, 
 #[tauri::command]
 fn resolve_layout(source: &str) -> Result<ResolvedLayout, CommandError> {
     let spec = parse_spec(source)?;
-    plzdiagram_domains::electrical::layout::layout(&spec)
+    plzdiagram_domains::resolve_layout(&spec)
         .map_err(|issues| CommandError::issues("resolve the layout", issues))
 }
 
@@ -86,9 +86,14 @@ fn export_file_name(spec: &DiagramSpec, extension: &str) -> String {
         }
     }
     let slug = slug.trim_matches('-');
+    let fallback = if spec.domain == "electrical" {
+        "circuit"
+    } else {
+        "diagram"
+    };
     format!(
         "{}.{}",
-        if slug.is_empty() { "circuit" } else { slug },
+        if slug.is_empty() { fallback } else { slug },
         extension
     )
 }
@@ -234,7 +239,7 @@ async fn save_spec_file(
             .dialog()
             .file()
             .add_filter("plzdiagram spec", &["json"])
-            .set_file_name("circuit.spec.json")
+            .set_file_name("diagram.spec.json")
             .blocking_save_file()
         else {
             return Ok(None);
@@ -396,6 +401,7 @@ struct CatalogProperty {
 
 #[derive(Serialize)]
 struct CatalogPart {
+    domain: &'static str,
     kind: &'static str,
     ports: Vec<&'static str>,
     properties: Vec<CatalogProperty>,
@@ -405,33 +411,40 @@ struct CatalogPart {
 fn list_catalog() -> Vec<CatalogPart> {
     use plzdiagram_domains::electrical::catalog::{Argument, PARTS};
 
-    PARTS
+    let electrical = PARTS.iter().map(|part| CatalogPart {
+        domain: plzdiagram_domains::electrical::DOMAIN.id,
+        kind: part.kind,
+        ports: part.ports.to_vec(),
+        properties: part
+            .props
+            .iter()
+            .map(|(name, argument)| {
+                let (argument, choices) = match *argument {
+                    Argument::Number => ("number", Vec::new()),
+                    Argument::Positive => ("positive", Vec::new()),
+                    Argument::NonNegative => ("nonnegative", Vec::new()),
+                    Argument::Count => ("count", Vec::new()),
+                    Argument::Fraction => ("fraction", Vec::new()),
+                    Argument::Choice(options) => ("choice", options.to_vec()),
+                    Argument::Across => ("across", Vec::new()),
+                };
+                CatalogProperty {
+                    name,
+                    argument,
+                    choices,
+                }
+            })
+            .collect(),
+    });
+    let flowchart = plzdiagram_domains::flowchart::KINDS
         .iter()
-        .map(|part| CatalogPart {
-            kind: part.kind,
-            ports: part.ports.to_vec(),
-            properties: part
-                .props
-                .iter()
-                .map(|(name, argument)| {
-                    let (argument, choices) = match *argument {
-                        Argument::Number => ("number", Vec::new()),
-                        Argument::Positive => ("positive", Vec::new()),
-                        Argument::NonNegative => ("nonnegative", Vec::new()),
-                        Argument::Count => ("count", Vec::new()),
-                        Argument::Fraction => ("fraction", Vec::new()),
-                        Argument::Choice(options) => ("choice", options.to_vec()),
-                        Argument::Across => ("across", Vec::new()),
-                    };
-                    CatalogProperty {
-                        name,
-                        argument,
-                        choices,
-                    }
-                })
-                .collect(),
-        })
-        .collect()
+        .map(|kind| CatalogPart {
+            domain: plzdiagram_domains::flowchart::DOMAIN.id,
+            kind,
+            ports: Vec::new(),
+            properties: Vec::new(),
+        });
+    electrical.chain(flowchart).collect()
 }
 
 #[derive(Serialize)]
@@ -478,6 +491,11 @@ fn list_examples() -> Vec<Example> {
             id: "meters",
             title: "Ammeter and voltmeter",
             source: include_str!("../../../../examples/electrical/meters.json"),
+        },
+        Example {
+            id: "flowchart-review-loop",
+            title: "Flowchart review loop",
+            source: include_str!("../../../../examples/flowchart/review-loop.json"),
         },
     ]
 }
@@ -576,6 +594,10 @@ mod tests {
             .find(|property| property.name == "color")
             .unwrap();
         assert!(color.choices.contains(&"red"));
+        let decision = catalog.iter().find(|part| part.kind == "decision").unwrap();
+        assert_eq!(decision.domain, "flowchart");
+        assert!(decision.ports.is_empty());
+        assert!(decision.properties.is_empty());
     }
 
     #[test]

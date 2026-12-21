@@ -6,6 +6,7 @@ import pytest
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 LOOP = EXAMPLES / "electrical/series-loop.json"
+FLOWCHART = EXAMPLES / "flowchart/review-loop.json"
 
 
 @pytest.fixture
@@ -69,6 +70,41 @@ def test_agent_render(plz, tmp_path):
     assert not (tmp_path / ".plz").exists()
 
 
+def test_flowchart_render(plz, tmp_path):
+    expected = FLOWCHART.with_suffix(".svg").read_bytes()
+    assert plz(FLOWCHART) == expected
+    assert json.loads(plz("validate", str(FLOWCHART))) == []
+    plz("render", str(FLOWCHART), "-o", "review.svg")
+    assert (tmp_path / "review.svg").read_bytes() == expected
+
+    spec = json.loads(FLOWCHART.read_bytes())
+    spec["edges"][3]["label"] = "yes"
+    (issue,) = json.loads(
+        plz("validate", "-", data=json.dumps(spec).encode(), status=1)
+    )
+    assert (
+        issue["code"] == "duplicate_branch_label" and issue["path"] == "/edges/3/label"
+    )
+
+
+def test_flowchart_edit_rejects_duplicate_branch_without_changing_source(plz):
+    plz("new", "review", "--domain", "flowchart")
+    plz("add", "check", "decision", "--label", "Ready?")
+    plz("add", "done", "end")
+    plz("connect", "check", "done", "--label", "yes")
+    before = plz("show")
+    (issue,) = json.loads(
+        plz("connect", "check", "check", "--label", " yes ", status=1)
+    )
+    assert (issue["code"], issue["path"]) == (
+        "duplicate_branch_label",
+        "/edges/1/label",
+    )
+    assert plz("show") == before
+    plz("connect", "check", "check", "--label", "no")
+    assert plz("render") == plz("-", data=plz("show"))
+
+
 def test_bad_input_preserves_files(plz, tmp_path):
     source = tmp_path / "source.json"
     source.write_bytes(LOOP.read_bytes())
@@ -91,7 +127,7 @@ def test_render_protects_workspace_and_aliases(plz, tmp_path):
 
 
 def test_large_agent_graph(plz):
-    nodes = [{"id": str(i), "type": "box"} for i in range(10_000)]
+    nodes = [{"id": str(i), "type": "process"} for i in range(10_000)]
     edges = [{"from": str(i), "to": str(i + 1)} for i in range(len(nodes) - 1)]
     graph = {"domain": "flowchart", "nodes": nodes, "edges": edges}
     data = json.dumps(graph).encode()
