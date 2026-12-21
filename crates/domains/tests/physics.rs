@@ -459,6 +459,42 @@ fn forward_led_needs_a_series_current_limit() {
 }
 
 #[test]
+fn diode_protection_still_runs_with_two_powered_batteries() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery","props":{"voltage_v":9}},
+        {"id":"D1","type":"led"},
+        {"id":"B2","type":"battery","props":{"voltage_v":9}}
+        ],"edges":[
+        {"from":"B1.positive","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B2.positive"},
+        {"from":"B2.negative","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&spec),
+        ("missing_current_limit".into(), "/nodes/1".into())
+    );
+}
+
+#[test]
+fn diode_protection_still_runs_without_a_battery_voltage() {
+    let spec = spec(
+        r#"{"domain":"electrical","nodes":[
+        {"id":"B1","type":"battery"},
+        {"id":"D1","type":"led"}
+        ],"edges":[
+        {"from":"B1.positive","to":"D1.anode"},
+        {"from":"D1.cathode","to":"B1.negative"}
+        ]}"#,
+    );
+    assert_eq!(
+        issue(&spec),
+        ("missing_current_limit".into(), "/nodes/1".into())
+    );
+}
+
+#[test]
 fn separate_diode_protection_problems_are_all_reported() {
     let spec = spec(
         r#"{"domain":"electrical","nodes":[

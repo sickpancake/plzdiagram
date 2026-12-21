@@ -154,6 +154,14 @@ fn load(tree: &Tree, spec: &DiagramSpec) -> Load {
 }
 
 fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
+    let Ok(circuit) = connect(spec) else {
+        return OperatingPoint::Incomplete;
+    };
+    let Ok(tree) = reduce(spec, &circuit) else {
+        return OperatingPoint::Incomplete;
+    };
+    check_diode_protection(spec, &tree, issues);
+
     let batteries: Vec<_> = spec
         .nodes
         .iter()
@@ -169,13 +177,6 @@ fn solve(spec: &DiagramSpec, issues: &mut Vec<Issue>) -> OperatingPoint {
     if source_voltage <= EPSILON {
         return OperatingPoint::Incomplete;
     }
-    let Ok(circuit) = connect(spec) else {
-        return OperatingPoint::Incomplete;
-    };
-    let Ok(tree) = reduce(spec, &circuit) else {
-        return OperatingPoint::Incomplete;
-    };
-    check_diode_protection(spec, &tree, issues);
     let load_resistance = match load(&tree, spec) {
         Load::Ohms(resistance) => resistance,
         Load::Open => {

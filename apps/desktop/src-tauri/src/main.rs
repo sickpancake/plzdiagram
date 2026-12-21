@@ -306,6 +306,26 @@ fn operating_point(source: &str) -> Result<OperatingPointValues, CommandError> {
             if let (Some(voltage), Some(current)) = (part.voltage_v, part.current_a) {
                 let power = voltage * current;
                 if power < 0.0 {
+                    let battery = spec
+                        .nodes
+                        .get(part.index)
+                        .filter(|node| node.kind == "battery");
+                    if let Some(node) = battery
+                        && let Some(source_voltage) = node
+                            .props
+                            .get("voltage_v")
+                            .and_then(|value| value.as_f64())
+                    {
+                        let current = current.abs();
+                        let internal = node
+                            .props
+                            .get("internal_resistance_ohm")
+                            .and_then(|value| value.as_f64())
+                            .unwrap_or(0.0);
+                        supplied_power_w += source_voltage * current;
+                        absorbed_power_w += current * current * internal;
+                        continue;
+                    }
                     supplied_power_w -= power;
                 } else {
                     absorbed_power_w += power;
@@ -590,6 +610,17 @@ mod tests {
         let battery = point.parts.iter().find(|part| part.id == "B1").unwrap();
         assert!((battery.voltage_v.unwrap() - 8.1).abs() < 1e-9);
         assert!((battery.current_a.unwrap() + 0.018).abs() < 1e-9);
+    }
+
+    #[test]
+    fn loaded_battery_power_balance_includes_internal_loss() {
+        let example = list_examples()
+            .into_iter()
+            .find(|example| example.id == "loaded-battery")
+            .unwrap();
+        let point = operating_point(example.source).unwrap();
+        assert!((point.supplied_power_w.unwrap() - 0.162).abs() < 1e-9);
+        assert!((point.absorbed_power_w.unwrap() - 0.162).abs() < 1e-9);
     }
 
     #[test]
