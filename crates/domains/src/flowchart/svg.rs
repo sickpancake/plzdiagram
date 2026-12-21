@@ -5,7 +5,7 @@ use std::fmt::Write;
 
 use plzdiagram_core::{ExportFormat, Exporter, Geometry, Issue, ResolvedLayout};
 
-use super::layout::{CHARACTER_WIDTH, FONT, LINE_HEIGHT, TEXT_PADDING, node_label};
+use super::layout::{CHARACTER_WIDTH, EDGE_FONT, FONT, LINE_HEIGHT, TEXT_PADDING, node_label};
 use crate::svg::{Canvas, DrawingOptions, check_xml, escape, num};
 
 type Point = [f64; 2];
@@ -22,7 +22,7 @@ impl Default for Style {
         Self {
             stroke: 1.6,
             label: FONT,
-            edge_label: 11.0,
+            edge_label: EDGE_FONT,
         }
     }
 }
@@ -78,12 +78,7 @@ fn points(points: &[Point]) -> String {
 }
 
 fn label_anchor(route: &[Point]) -> Option<Point> {
-    let segment = route.windows(2).max_by(|a, b| {
-        let length = |segment: &[Point]| {
-            (segment[1][0] - segment[0][0]).abs() + (segment[1][1] - segment[0][1]).abs()
-        };
-        length(a).total_cmp(&length(b))
-    })?;
+    let segment = route.windows(2).nth(route.len().saturating_sub(1) / 2)?;
     Some([
         (segment[0][0] + segment[1][0]) / 2.0,
         (segment[0][1] + segment[1][1]) / 2.0,
@@ -223,8 +218,16 @@ pub fn draw_with_options(
         let Some([x, y]) = label_anchor(route) else {
             continue;
         };
-        let width = label.chars().count() as f64 * style.edge_label * 0.58;
-        let y = y - style.edge_label * 0.8;
+        let width = crate::svg::text_width(label, style.edge_label);
+        let y = if let [start, end] = route.as_slice()
+            && start[0] == end[0]
+            && end[1] - start[1] >= 60.0
+            && let Some(source) = scene.nodes.get(&edge.from)
+        {
+            source.max[1] + 18.0
+        } else {
+            y - style.edge_label * 0.8
+        };
         bounds.add([x - width / 2.0, y - style.edge_label]);
         bounds.add([x + width / 2.0, y + style.edge_label * 0.5]);
         writeln!(

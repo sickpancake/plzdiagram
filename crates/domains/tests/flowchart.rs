@@ -130,6 +130,10 @@ fn svg_has_shapes_arrows_labels_and_is_deterministic() {
         assert!(svg.contains(expected), "missing {expected}");
     }
     assert_eq!(svg.as_bytes(), render_svg(&spec).unwrap());
+    assert_eq!(
+        svg,
+        include_str!("../../../examples/flowchart/review-loop.svg").replace("\r\n", "\n")
+    );
 
     let resolved = flowchart::layout::layout(&spec).unwrap();
     let direct = flowchart::svg::SvgExporter
@@ -215,12 +219,13 @@ fn backward_edges_use_a_lane_outside_every_node() {
         .map(|placement| placement.max[0])
         .fold(0.0, f64::max);
     let backward = &scene.routes[1];
-    assert!(backward.len() >= 3);
     assert!(
-        backward[1][0] > right,
-        "backward lane {} should be outside node right edge {right}",
-        backward[1][0]
+        backward
+            .array_windows()
+            .any(|[a, b]| a[0] == b[0] && a[0] > right),
+        "backward path {backward:?} needs a lane beyond {right}"
     );
+    assert_eq!(backward.last().unwrap()[1], scene.nodes["a"].min[1]);
 }
 
 #[test]
@@ -281,4 +286,125 @@ fn empty_disconnected_and_cyclic_flowcharts_still_resolve() {
         resolved.check_geometry().unwrap();
         assert!(render_svg(&spec).is_ok());
     }
+}
+
+#[test]
+fn repeated_transitions_and_loops_have_separate_paths_around_other_nodes() {
+    let spec = serde_json::from_value(serde_json::json!({
+        "domain": "flowchart",
+        "nodes": [
+            {"id": "a", "type": "process"}, {"id": "b", "type": "process"},
+            {"id": "c", "type": "process"}, {"id": "d", "type": "process"},
+            {"id": "e", "type": "process"}, {"id": "f", "type": "process"},
+            {"id": "g", "type": "process", "label": "Tall\nobstacle\nhere"},
+            {"id": "h", "type": "process"}
+        ],
+        "edges": [
+            {"from":"a","to":"d","label":"yes"},
+            {"from":"b","to":"e"}, {"from":"c","to":"f"},
+            {"from":"d","to":"g"}, {"from":"e","to":"h"},
+            {"from":"g","to":"a","label":"again"}, {"from":"a","to":"h","label":"skip"},
+            {"from":"a","to":"d","label":"no"},
+            {"from":"d","to":"d","label":"self"}, {"from":"d","to":"d","label":"repeat"},
+            {"from":"g","to":"a","label":"back"}
+        ]
+    }))
+    .unwrap();
+    let resolved = flowchart::layout::layout(&spec).unwrap();
+    resolved.check_geometry().unwrap();
+    let Geometry::Plane(scene) = resolved.geometry else {
+        unreachable!()
+    };
+    for (i, route) in scene.routes.iter().enumerate() {
+        for [a, b] in route.array_windows() {
+            assert_ne!(a, b);
+            assert!(a[0] == b[0] || a[1] == b[1]);
+            for (id, node) in &scene.nodes {
+                assert!(
+                    (0..2).any(|axis| {
+                        a[axis].max(b[axis]) <= node.min[axis]
+                            || a[axis].min(b[axis]) >= node.max[axis]
+                    }),
+                    "transition {i} goes through {id}: {route:?}"
+                );
+            }
+        }
+    }
+    for (a, b) in [(0, 7), (8, 9), (5, 10)] {
+        let (first, second) = (&scene.routes[a], &scene.routes[b]);
+        assert_ne!(first.first(), second.first());
+        assert_ne!(first.last(), second.last());
+    }
+}
+
+#[test]
+fn parallel_branches_attach_to_the_diamond_and_keep_distinct_labels() {
+    let spec = serde_json::from_value(serde_json::json!({
+        "domain": "flowchart",
+        "nodes": [{"id": "q", "type": "decision"}, {"id": "done", "type": "end"}],
+        "edges": [
+            {"from": "q", "to": "done", "label": "approved"},
+            {"from": "q", "to": "done", "label": "rejected"}
+        ]
+    }))
+    .unwrap();
+    let layout = flowchart::layout::layout(&spec).unwrap();
+    let Geometry::Plane(scene) = &layout.geometry else {
+        unreachable!()
+    };
+    let diamond = &scene.nodes["q"];
+    let svg = String::from_utf8(render_svg(&spec).unwrap()).unwrap();
+    for (i, path) in scene.routes.iter().enumerate() {
+        let [x, y] = path[0];
+        let [w, h] = [
+            diamond.max[0] - diamond.min[0],
+            diamond.max[1] - diamond.min[1],
+        ];
+        assert_eq!(y, diamond.max[1] - x.abs() * h / w);
+        assert_eq!(path[1], [x, scene.nodes["done"].min[1]]);
+        assert!(svg.contains(&format!(r#"data-edge="{i}" x="{x}""#)));
+    }
+    assert!(scene.routes[1][0][0] - scene.routes[0][0][0] >= 80.0);
+}
+
+#[test]
+fn adjacent_columns_leave_space_for_long_transition_labels() {
+    let spec = serde_json::from_value(serde_json::json!({
+        "domain": "flowchart",
+        "nodes": [
+            {"id": "a", "type": "process"}, {"id": "b", "type": "process"},
+            {"id": "c", "type": "process"}, {"id": "d", "type": "process"}
+        ],
+        "edges": [
+            {"from": "a", "to": "c", "label": "Return to the original application for additional details"},
+            {"from": "b", "to": "d", "label": "Forward automatically to another person for review"}
+        ]
+    })).unwrap();
+    let layout = flowchart::layout::layout(&spec).unwrap();
+    let Geometry::Plane(scene) = layout.geometry else {
+        unreachable!()
+    };
+    let gap = (scene.routes[0][0][0] - scene.routes[1][0][0]).abs();
+    assert!(gap > 500.0, "only {gap} units for two labels");
+    assert_eq!(scene.nodes["a"].max[0] - scene.nodes["a"].min[0], 120.0);
+}
+
+#[test]
+fn wide_transition_labels_fit_in_the_exported_view_box() {
+    let label = "W".repeat(46);
+    let spec = serde_json::from_value(serde_json::json!({
+        "domain": "flowchart",
+        "nodes": [{"id":"a", "type":"start"}, {"id":"b", "type":"end"}],
+        "edges": [{"from":"a","to":"b","label":label}]
+    }))
+    .unwrap();
+    let svg = String::from_utf8(render_svg(&spec).unwrap()).unwrap();
+    let (_, view_box) = svg.split_once("viewBox=\"").unwrap();
+    let width = view_box
+        .split_whitespace()
+        .nth(2)
+        .unwrap()
+        .parse::<f64>()
+        .unwrap();
+    assert!(width >= label.len() as f64 * 11.0);
 }

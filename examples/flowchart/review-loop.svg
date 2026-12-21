@@ -6,13 +6,13 @@
 <g class="edges" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#flowchart-arrow)">
 <polyline points="0,44 0,132"/>
 <polyline points="0,176 0,264"/>
-<polyline points="0,328 0,372 -112,372 -112,416"/>
-<polyline points="0,328 0,372 112,372 112,416"/>
+<polyline points="-21,320 -21,384 -112,384 -112,416"/>
+<polyline points="21,320 21,384 112,384 112,416"/>
 <polyline points="174,438 210,438 210,296 84,296"/>
-<polyline points="-112,460 -112,504 0,504 0,548"/>
+<polyline points="-112,460 -112,516 0,516 0,548"/>
 </g>
-<text class="edge-label" data-edge="2" x="-56" y="363.2" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="11" fill="currentColor" stroke="white" stroke-width="3" paint-order="stroke">yes</text>
-<text class="edge-label" data-edge="3" x="56" y="363.2" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="11" fill="currentColor" stroke="white" stroke-width="3" paint-order="stroke">no</text>
+<text class="edge-label" data-edge="2" x="-66.5" y="375.2" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="11" fill="currentColor" stroke="white" stroke-width="3" paint-order="stroke">yes</text>
+<text class="edge-label" data-edge="3" x="66.5" y="375.2" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="11" fill="currentColor" stroke="white" stroke-width="3" paint-order="stroke">no</text>
 <g class="part node" data-node="draft" data-type="process" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
 <rect x="-60" y="132" width="120" height="44" rx="3"/>
 <text text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor" stroke="none">

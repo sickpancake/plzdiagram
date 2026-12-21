@@ -45,6 +45,21 @@ pub(crate) fn num(value: f64) -> String {
     format!("{}", if rounded == 0.0 { 0.0 } else { rounded })
 }
 
+/// Reserve an em for broad glyphs, including non-ASCII symbols.
+pub(crate) fn text_width(text: &str, font: f64) -> f64 {
+    let units: usize = text
+        .chars()
+        .map(|c| {
+            if !c.is_ascii() || "MWmw@%".contains(c) {
+                3
+            } else {
+                2
+            }
+        })
+        .sum();
+    units as f64 * font / 3.0
+}
+
 pub(crate) fn check_xml(text: &str, path: String) -> Result<(), Issue> {
     if let Some(c) = text.chars().find(|&c| !matches!(c, '\t' | '\n' | '\r' | ' '..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}')) {
         return Err(Issue {
