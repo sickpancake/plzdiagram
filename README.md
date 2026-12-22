@@ -103,6 +103,10 @@ cargo run --bin render -- examples/flowchart/review-loop.json flowchart.svg
 Explore the [circuit gallery](docs/gallery.md) for five classroom examples with
 expandable JSON. Rebuild it with `python3 scripts/demo_gallery.py`.
 
+Open the [offline gallery](examples/gallery.html) in a browser to search all
+the working circuit examples and download their JSON. Rebuild the page with
+`cargo run --locked --example gallery` after changing an example or drawing.
+
 The [broken circuits](examples/broken/README.md) are the same five with a
 typical agent mistake in each. The validator reports every one with a path and
 a repair hint, and the tests check that the repair renders.

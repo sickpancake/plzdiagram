@@ -10,7 +10,7 @@ fn inputs(dir: &Path, files: &mut Vec<String>, root: &Path) -> Result<()> {
         let item = item?;
         let path = item.path();
         let kind = item.file_type()?;
-        if kind.is_dir() {
+        if kind.is_dir() && path != root.join("broken") {
             inputs(&path, files, root)?;
         } else if kind.is_file() && path.extension().is_some_and(|ext| ext == "json") {
             let relative = path
@@ -18,6 +18,9 @@ fn inputs(dir: &Path, files: &mut Vec<String>, root: &Path) -> Result<()> {
                 .to_str()
                 .ok_or("non-UTF-8 path")?
                 .replace('\\', "/");
+            if relative.ends_with(".issues.json") {
+                continue;
+            }
             // A resolved scene is also a useful example if no spec accompanies it.
             if let Some(stem) = relative.strip_suffix(".layout.json")
                 && root.join(format!("{stem}.json")).is_file()
@@ -61,6 +64,10 @@ fn generate(root: &Path) -> Result<String> {
                     r#"<a href="./{href}" data-source="{source}">{title} · JSON</a>"#
                 )?;
                 continue;
+            }
+            let issues = plzdiagram_domains::validate(&spec);
+            if !issues.is_empty() {
+                return Err(format!("{name} {issues:?}").into());
             }
             layout(&spec).map_err(|issues| format!("{name} {issues:?}"))?
         };
@@ -120,13 +127,19 @@ mod tests {
             1
         );
         assert!(!page.contains("series-loop.layout.json"));
+        assert!(!page.contains("./broken/"));
+        assert!(!page.contains(".issues.json"));
+        assert!(page.contains("href=\"./demo/led_resistor.json\""));
         assert!(page.contains("href=\"./electrical/school/lamps-series.json\""));
         assert!(page.contains("href=\"./hello.json\""));
         assert_eq!(
             page.matches("data-source=").count(),
             page.matches("href=\"./").count()
         );
-        assert_eq!(page, generate(&root).unwrap());
+        assert!(
+            page == fs::read_to_string(root.join("gallery.html")).unwrap(),
+            "Rebuild examples/gallery.html with cargo run --locked --example gallery"
+        );
     }
 
     #[test]
