@@ -34,7 +34,7 @@ Built:
   orientation as two-pin elements. Ground taps share the return rail. Nominal
   physics findings do not block layout or rendering of a structurally valid circuit.
   The `plz` CLI renders SVG through `plzdiagram_domains::render_svg` via PyO3.
-  `Builtin::engine` is still pending.
+  Electrical and flowchart register their catalogs, validators and layouts in `BUILTINS`.
 - Flowchart validation and layered layout (`flowchart::layout::layout`): node types are
   `start`, `process`, `decision` and `end`; whole-node transitions reject invalid
   direction, unsupported props and duplicate decision labels. Layout is deterministic,
@@ -62,8 +62,8 @@ Built:
   Select an arrow or its label to change or delete a transition. The inspector
   checks new and edited transitions with Rust before committing them.
 Planned, not built: non-series-parallel circuits (bridges), math domain layout and rules,
-freeform visual editing and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
-`electrical` and `math`; none is registered as an engine yet.
+freeform visual editing and PNG/PDF from the Python CLI. The
+`math` entry has no engine while its format is undecided.
 Electrical circuits is the first domain (team decision, 2026-12-12); flowchart is the second.
 The old Pydantic models, catalog loader and MCP placeholder were
 removed when the core moved to Rust.

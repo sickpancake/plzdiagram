@@ -52,7 +52,7 @@ are hand-written interface examples.
 | Location | Responsibility |
 | --- | --- |
 | [Rust core](crates/core/src) | Input and layout types, common validation, domain and export interfaces |
-| [Built-in domains](crates/domains/src) | Electrical and flowchart catalogs, validation, schema generation, layout and SVG drawing |
+| [Built-in domains](crates/domains/src) | Registered electrical and flowchart engines, validation, schema generation, layout and SVG drawing |
 | [Export](crates/export) | Rust `render` command, encoders and file output |
 | [Python bindings](crates/python) and [package](python/plzdiagram) | PyO3 bridge, Python library and `plz` and `plzdiagram` commands in one wheel |
 | [Desktop app](apps/desktop) | Tauri 2 multi-domain studio, TypeScript viewer interfaces and Vite build |
@@ -314,6 +314,12 @@ x64, Apple Silicon and Intel macOS.
 
 See the [electrical input guide](schemas/electrical.md), [meter example](examples/electrical/meters.json),
 [flowchart input guide](schemas/flowchart.md) and [review-loop example](examples/flowchart/review-loop.json).
+
+Rust callers can look up a domain in `plzdiagram_domains::BUILTINS`. Each
+implemented domain exposes its catalog, validator and layout through
+`Builtin::engine`. Validation still checks IDs and references for unknown
+domains. Layout requires a registered engine.
+
 Electrical and flowchart rendering are built. Math waits until those domains
 are settled.
 

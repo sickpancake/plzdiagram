@@ -10,16 +10,20 @@ use plzdiagram_core::{DiagramSpec, Issue, Node};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-use crate::Builtin;
 use crate::input::{closest_kind, issue, valid_id};
+use crate::{Builtin, Engine};
 use catalog::{Argument, PARTS, Part};
 
 pub mod layout;
 pub mod svg;
 
-pub const DOMAIN: Builtin = Builtin {
+pub const DOMAIN: Builtin = ENGINE.builtin();
+
+static ENGINE: Engine = Engine {
     id: "electrical",
-    engine: None,
+    catalog: &CATALOG,
+    checks: validate,
+    layout: layout::layout,
 };
 
 pub const ID_PATTERN: &str = "^[A-Za-z0-9_-]+$";
