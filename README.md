@@ -38,7 +38,7 @@ and transition rules. Nominal physics problems are diagnostics: a structurally
 valid circuit still lays out and renders while they are shown.
 The Rust core can lay out electrical series-parallel circuits and layered
 flowcharts, and export SVG, PNG, vector PDF and resolved layout JSON. The `plz`
-CLI saves named diagrams and renders SVG through the same Rust code. The desktop
+CLI saves named diagrams and supports all four formats through the same Rust code. The desktop
 app renders electrical circuits and flowcharts with a JSON editor, examples,
 diagnostics, pan/zoom, autosave, native file actions and SVG/PNG/PDF/layout
 export. Electrical editing also inserts, duplicates, deletes, rotates, replaces
@@ -185,16 +185,21 @@ flowchart TD
     direct --> render["[render] SPEC [-o FILE]"]
     check --> issues["JSON issue list on stdout"]
     validate --> issues
-    draw --> svg["Rust layout and SVG export"]
-    render --> svg
-    svg --> out["SVG on stdout or in FILE (-o or --output)"]
-    svg -->|Invalid diagram| issues
+    draw --> export["Rust layout and export"]
+    render --> export
+    export --> out["SVG, PNG, PDF or layout JSON on stdout or in FILE"]
+    export -->|Invalid diagram| issues
     save -->|Invalid edit| issues
 ```
 
 `SPEC` means a JSON file path, a quoted JSON object, or `-` to read UTF-8 JSON
 from stdin. `-o` and `--output` are equivalent. Use `-h` or `--help` with any
-command. Only the electrical and flowchart processors can render SVG today.
+command. Electrical circuits and flowcharts support the same output formats.
+Use `-o` with a `.svg`, `.png`, `.pdf` or `.layout.json` file to select the format.
+A plain `.json` output also contains the resolved layout. Use `show` for the
+original named spec. Standard output and extensionless paths default to SVG.
+Pass `--format svg|png|pdf|json` to override the extension or choose a format
+for standard output.
 
 #### Build a circuit in short steps
 
@@ -246,6 +251,9 @@ export the JSON for sharing or version control.
 
 ```sh
 plz examples/electrical/series-loop.json -o loop.svg
+plz examples/electrical/series-loop.json -o loop.png
+plz render examples/flowchart/review-loop.json -o review.pdf
+plz render examples/flowchart/review-loop.json -o review.layout.json
 plz validate '{"domain":"electrical","nodes":[]}'
 plz - -o loop.svg < examples/electrical/series-loop.json
 ```
@@ -255,10 +263,11 @@ to avoid shell argument limits. These commands pass the input bytes directly
 to Rust and skip workspace storage. Use `plz new NAME --from -` to keep an
 editable copy instead.
 
-On success, render writes SVG and validate prints `[]` (exit 0). Processor
-issues go to stdout as JSON (exit 1). Malformed input, command errors and
-I/O failures go to stderr (exit 2). Use `-o FILE` to keep diagnostics out of
-the SVG file. A rejected edit leaves the saved diagram unchanged.
+On success, render writes the requested format and validate prints `[]` (exit 0).
+Processor issues go to stdout as JSON (exit 1). Malformed input, unsupported
+formats, encoding errors and I/O failures go to stderr (exit 2). Use `-o FILE`
+to preserve an existing file if rendering fails. A rejected edit leaves the
+saved diagram unchanged.
 
 ### Desktop
 

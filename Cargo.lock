@@ -393,6 +393,7 @@ version = "0.0.1"
 dependencies = [
  "plzdiagram-core",
  "plzdiagram-domains",
+ "plzdiagram-export",
  "pyo3",
  "serde_json",
 ]

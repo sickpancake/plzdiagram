@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 plzdiagram-core.workspace = true
 plzdiagram-domains = { path = "../domains" }
+plzdiagram-export = { path = "../export" }
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 serde_json.workspace = true
 
