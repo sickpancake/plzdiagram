@@ -115,6 +115,35 @@ fn transition_rules_cover_direction_and_decision_branch_labels() {
 }
 
 #[test]
+fn a_broken_endpoint_does_not_hide_other_transition_errors() {
+    let spec = serde_json::from_value(serde_json::json!({
+        "domain": "flowchart",
+        "nodes": [
+            {"id":"s","type":"start"}, {"id":"q","type":"decision"},
+            {"id":"e","type":"end"}
+        ],
+        "edges": [
+            {"from":"s","to":"missing"}, {"from":"e","to":"s"},
+            {"from":"q","to":"e","label":"yes"}, {"from":"q","to":"q","label":"yes"}
+        ]
+    }))
+    .unwrap();
+    let issues = validate(&spec);
+    assert_eq!(
+        issues
+            .iter()
+            .map(|i| (i.code, i.path.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("unknown_node", "/edges/0/to"),
+            ("invalid_transition", "/edges/1/from"),
+            ("invalid_transition", "/edges/1/to"),
+            ("duplicate_branch_label", "/edges/3/label"),
+        ]
+    );
+}
+
+#[test]
 fn svg_has_shapes_arrows_labels_and_is_deterministic() {
     let spec = example();
     let bytes = render_svg(&spec).unwrap_or_else(|issues| panic!("{issues:#?}"));

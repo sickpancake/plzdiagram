@@ -21,10 +21,12 @@ import {
   propertyInputValue,
   quickFixForIssue,
   removeFlowchartNode,
+  removeTransition,
   removePart,
   renameNode,
   replacePartKind,
   rotatePart,
+  setTransition,
   specDropPath,
   starterFlowchartSpec,
   starterSpec,
@@ -755,4 +757,34 @@ test("property input parsing handles numbers, choices, arrays and deletion", () 
   assert.deepEqual(parsePropertyInput("abc", "positive"), { ok: false });
   assert.equal(propertyInputValue(["R1", "R2"]), "R1, R2");
   assert.equal(propertyInputValue(9), "9");
+});
+
+test("transitions can be created, redirected, labelled and removed by index", () => {
+  const empty = starterFlowchartSpec();
+  delete empty.edges;
+  const loop = setTransition(empty, "work", "work", "repeat")!;
+  assert.equal(empty.edges, undefined);
+  assert.deepEqual(loop.edges, [{ from: "work", to: "work", label: "repeat" }]);
+  const parallel = setTransition(loop, "work", "work", "again")!;
+  const changed = setTransition(parallel, "start", "end", "   ", 0)!;
+  assert.deepEqual(changed.edges, [
+    { from: "start", to: "end" },
+    { from: "work", to: "work", label: "again" },
+  ]);
+  assert.deepEqual(removeTransition(parallel, 1), loop);
+  assert.deepEqual(removeTransition(loop, 0)?.edges, []);
+  assert.equal(parallel.edges?.length, 2);
+});
+
+test("transition edits reject stale indices, ambiguous endpoints and other domains", () => {
+  const flow = starterFlowchartSpec();
+  for (const index of [-1, 1.5, 2, NaN]) {
+    assert.equal(setTransition(flow, "start", "work", "", index), undefined);
+    assert.equal(removeTransition(flow, index), undefined);
+  }
+  assert.equal(setTransition(spec, "B1", "R1", ""), undefined);
+  assert.equal(removeTransition(spec, 0), undefined);
+  assert.equal(setTransition(flow, "work", "missing", ""), undefined);
+  flow.nodes.push({ id: "work", type: "decision" });
+  assert.equal(setTransition(flow, "work", "end", ""), undefined);
 });

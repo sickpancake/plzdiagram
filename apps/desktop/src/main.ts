@@ -43,10 +43,12 @@ import {
   propertyInputValue,
   quickFixForIssue,
   removeFlowchartNode,
+  removeTransition,
   removePart,
   renameNode,
   replacePartKind,
   rotatePart,
+  setTransition,
   specDropPath,
   starterFlowchartSpec,
   starterSpec,
@@ -271,6 +273,8 @@ let documentPath: string | undefined;
 let savedFileSource: string | undefined;
 let renderTimer: number | undefined;
 let renderRevision = 0;
+let renderedSource: string | undefined;
+let inspectorSource: string | undefined;
 let toastTimer: number | undefined;
 let typingTimer: number | undefined;
 let typingSnapshot: string | undefined;
@@ -480,11 +484,12 @@ function updateDocumentState() {
   domainTab.textContent = flowchart ? "FLOWCHART" : "CIRCUIT";
   previewHeading.textContent = flowchart ? "Flowchart preview" : "Circuit preview";
   previewSubtitle.textContent = flowchart
-    ? "Click nodes to inspect or edit them"
+    ? "Select a node to connect it or an arrow to edit it"
     : "Click parts to edit or wires for their potential";
   emptyStateCopy.textContent = flowchart
     ? "Fix the issues, render a valid flowchart, or drop a spec JSON file here."
     : "Fix the issues, render a valid circuit, or drop a spec JSON file here.";
+  viewport.setAttribute("aria-label", `Interactive ${noun} canvas`);
   measurementsButton.hidden = !circuit;
   copySummaryButton.hidden = !circuit;
   const tabTitle = documentPath
@@ -577,11 +582,15 @@ function addHitTargets(svg: SVGSVGElement) {
     part.insertBefore(hit, part.firstChild);
   }
 
-  const wires = [...svg.querySelectorAll<SVGPolylineElement>(".wires > polyline")];
+  const flowchart = latestSpec?.domain === "flowchart";
+  const wires = [...svg.querySelectorAll<SVGPolylineElement>(flowchart ? ".edges > polyline" : ".wires > polyline")];
   for (const [index, wire] of wires.entries()) {
     wire.dataset.wire = String(index);
     const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-    title.textContent = wirePotentialText(latestOperatingPoint?.wireVoltages[index]);
+    const edge = latestSpec?.edges?.[index];
+    title.textContent = flowchart && edge
+      ? `${edge.from} → ${edge.to}`
+      : wirePotentialText(latestOperatingPoint?.wireVoltages[index]);
     wire.appendChild(title);
 
     const hit = wire.cloneNode(false) as SVGPolylineElement;
@@ -591,7 +600,7 @@ function addHitTargets(svg: SVGSVGElement) {
     hit.setAttribute("stroke-width", "12");
     hit.setAttribute("fill", "none");
     hit.setAttribute("pointer-events", "stroke");
-    hit.setAttribute("cursor", "help");
+    hit.setAttribute("cursor", flowchart ? "pointer" : "help");
     hit.classList.add("wire-hit");
     svg.appendChild(hit);
   }
@@ -732,6 +741,10 @@ function revealIssue(issue: IssueItem) {
   const index = match?.[1] === undefined ? undefined : Number(match[1]);
   const node = index === undefined ? undefined : latestSpec?.nodes[index];
   if (node) selectNode(node.id);
+  const edge = issue.path.match(/^\/edges\/(\d+)/)?.[1];
+  if (latestSpec?.domain === "flowchart" && edge !== undefined && latestSpec.edges?.[Number(edge)]) {
+    selectWire(Number(edge));
+  }
 
   const range = issueRange(editor.value, issue.path);
   if (!range) return;
@@ -771,7 +784,7 @@ function highlightSelection() {
   for (const wire of stage.querySelectorAll<SVGPolylineElement>("polyline.wire-selected")) {
     wire.classList.remove("wire-selected");
   }
-  if (selectedWire !== undefined) {
+  if (selectedWire !== undefined && renderedSource === editor.value) {
     for (const wire of stage.querySelectorAll<SVGPolylineElement>(`polyline[data-wire="${selectedWire}"]`)) {
       wire.classList.add("wire-selected");
     }
@@ -1102,6 +1115,92 @@ function componentPicker(): string {
 
 
 
+function transitionForm(index?: number): string {
+  const spec = latestSpec;
+  if (!spec) return "";
+  const edge = index === undefined ? undefined : spec.edges?.[index];
+  const options = (value?: string) => spec.nodes.map(({ id }) =>
+    `<option value="${escapeHtml(id)}"${value === id ? " selected" : ""}>${escapeHtml(id)}</option>`,
+  ).join("");
+  return `
+    <form class="transition-form">
+      <h2>${edge ? "Edit transition" : "New transition"}</h2>
+      <label class="property-field">
+        <span>From</span>
+        <select name="from" required>
+          <option value="">Choose a node</option>
+          ${options(edge?.from ?? selectedNode)}
+        </select>
+      </label>
+      <label class="property-field">
+        <span>To</span>
+        <select name="to" required>
+          <option value="">Choose a node</option>
+          ${options(edge?.to)}
+        </select>
+      </label>
+      <label class="property-field">
+        <span>Label</span>
+        <input name="label" value="${escapeHtml(edge?.label ?? "")}" placeholder="Optional" />
+      </label>
+      <div class="error-text" role="alert"></div>
+      <button class="primary" type="submit">${edge ? "Apply changes" : "Add transition"}</button>
+      ${edge ? '<button class="danger-button" type="button" data-action="delete-transition">Delete transition</button>' : ""}
+    </form>`;
+}
+
+async function saveTransition(form: HTMLFormElement) {
+  const source = editor.value;
+  const index = selectedWire;
+  if (latestSpec?.domain !== "flowchart" || form.inert || inspectorSource !== source) return;
+  const fields = new FormData(form);
+  const next = setTransition(
+    latestSpec,
+    String(fields.get("from")),
+    String(fields.get("to")),
+    String(fields.get("label")),
+    index,
+  );
+  const alert = form.querySelector<HTMLElement>('[role="alert"]')!;
+  if (!next) {
+    alert.textContent = "Choose two existing, unambiguous node IDs.";
+    return;
+  }
+  form.inert = true;
+  try {
+    const issues = await validateSpec(JSON.stringify(next));
+    if (issues.length) {
+      const previous = await validateSpec(source);
+      const path = `/edges/${index ?? next.edges!.length - 1}/`;
+      const issue = issues.find((item) => item.path.startsWith(path) ||
+        !previous.some((old) => old.path === item.path && old.code === item.code && old.message === item.message));
+      if (issue) {
+        alert.textContent = `${issue.message} ${issue.hint}`;
+        return;
+      }
+    }
+    if (editor.value !== source || !form.isConnected) return;
+    selectedNode = undefined;
+    selectedWire = index ?? next.edges!.length - 1;
+    autoFit = true;
+    replaceDocument(next);
+  } catch (error) {
+    alert.textContent = commandError(error).message;
+  } finally {
+    form.inert = false;
+  }
+}
+
+function deleteSelectedTransition() {
+  if (!latestSpec || selectedWire === undefined || inspectorSource !== editor.value) return;
+  const next = removeTransition(latestSpec, selectedWire);
+  if (!next) return;
+  selectedNode = undefined;
+  selectedWire = undefined;
+  autoFit = true;
+  replaceDocument(next);
+}
+
 function wireInspectorContent(index: number): string {
   const edge = latestSpec?.edges?.[index];
   if (!edge) {
@@ -1111,6 +1210,7 @@ function wireInspectorContent(index: number): string {
         <span>The selected wire is no longer in the spec.</span>
       </div>`;
   }
+  if (latestSpec?.domain === "flowchart") return transitionForm(index);
   const voltage = latestOperatingPoint?.wireVoltages[index];
   const potential = voltage === null || voltage === undefined ? "Unavailable" : measurementText(voltage, "V");
   return `
@@ -1137,7 +1237,8 @@ function shortcutSection(): string {
         <dt>←/→</dt><dd>Select ${electrical ? "parts" : "nodes"}</dd>
         ${electrical ? "<dt>W / V / C</dt><dd>Wires / values / copy summary</dd>" : ""}
         ${electrical ? "<dt>R / D</dt><dd>Rotate / duplicate</dd>" : ""}
-        <dt>Delete</dt><dd>Delete ${electrical ? "part" : "node"}</dd>
+        ${latestSpec?.domain === "flowchart" ? "<dt>W / Shift+W</dt><dd>Next / previous transition</dd>" : ""}
+        <dt>Delete</dt><dd>Delete ${electrical ? "part" : "node or transition"}</dd>
         <dt>+ / − / 0</dt><dd>Zoom / fit</dd>
         <dt>Ctrl/⌘+B</dt><dd>JSON editor</dd>
         <dt>Ctrl/⌘+O/S</dt><dd>Open / save</dd>
@@ -1154,6 +1255,7 @@ function setInspectorContent(key: string, html: string) {
 }
 
 function renderInspector() {
+  inspectorSource = editor.value;
   updateInsertState();
   if (selectedWire !== undefined) {
     setInspectorContent(`wire:${selectedWire}`, wireInspectorContent(selectedWire));
@@ -1261,7 +1363,7 @@ function renderInspector() {
         }
       </div>
     </section>
-    ${flowchart ? "" : `
+    ${flowchart ? transitionForm() : `
       ${operatingSection(node)}
       <section>
         <h2>Properties</h2>
@@ -1290,7 +1392,7 @@ async function refresh() {
     resolveLayout(source),
     electrical ? operatingPoint(source) : Promise.resolve(undefined),
   ]);
-  if (revision !== renderRevision) return;
+  if (revision !== renderRevision || source !== editor.value) return;
 
   const validationIssues = validation.status === "fulfilled" ? validation.value : [];
   const layoutIssues = svg.status === "rejected" ? commandError(svg.reason).issues : [];
@@ -1313,6 +1415,7 @@ async function refresh() {
   highlightSelection();
 
   if (svg.status === "fulfilled") {
+    renderedSource = source;
     showSvg(svg.value);
     setStatus(validationIssues.length ? "Rendered with issues" : "Rendered", validationIssues.length ? "stale" : "ok");
   } else {
@@ -1439,6 +1542,7 @@ function applyIssueQuickFix(fix: NonNullable<ReturnType<typeof quickFixForIssue>
     return;
   }
   selectedNode = fix.nodeId;
+  selectedWire = undefined;
   autoFit = true;
   replaceDocument(updated);
 }
@@ -1661,6 +1765,7 @@ editor.addEventListener("beforeinput", () => {
   typingTimer = window.setTimeout(flushTypingHistory, 700);
 });
 editor.addEventListener("input", () => {
+  selectedWire = undefined;
   saveDocument();
   updateDocumentState();
   updateCursor();
@@ -1680,6 +1785,10 @@ redoButton.addEventListener("click", redoDocument);
 exampleSelect.addEventListener("change", () => void loadExample(exampleSelect.value));
 insertMode.addEventListener("change", updateInsertState);
 addPartButton.addEventListener("click", insertPart);
+inspector.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (event.target instanceof HTMLFormElement) void saveTransition(event.target);
+});
 inspector.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : undefined;
   const choice = target?.closest<HTMLElement>("[data-select]");
@@ -1691,6 +1800,7 @@ inspector.addEventListener("click", (event) => {
   if (target?.closest("[data-action='duplicate']")) duplicateSelectedPart();
   if (target?.closest("[data-action='rotate']")) rotateSelectedPart();
   if (target?.closest("[data-action='delete']")) deleteSelectedPart();
+  if (target?.closest("[data-action='delete-transition']")) deleteSelectedTransition();
 });
 inspector.addEventListener("change", (event) => {
   const target = event.target;
@@ -1737,10 +1847,10 @@ viewport.addEventListener("click", (event) => {
     return;
   }
   const target = event.target instanceof Element ? event.target : undefined;
-  const wire = target?.closest<SVGPolylineElement>("polyline[data-wire]");
-  if (wire?.dataset.wire !== undefined && latestSpec) {
-    const index = Number(wire.dataset.wire);
-    selectWire(index);
+  const edge = target?.closest<SVGElement>("polyline[data-wire], .edge-label[data-edge]");
+  const index = edge?.dataset.wire ?? edge?.dataset.edge;
+  if (index !== undefined) {
+    if (editor.value === renderedSource && latestSpec?.edges?.[Number(index)]) selectWire(Number(index));
     return;
   }
   const part = target?.closest<SVGGElement>(".part[data-node]");
@@ -1808,7 +1918,8 @@ window.addEventListener("keydown", (event) => {
   if (!editingText && !event.metaKey && !event.ctrlKey && !event.altKey) {
     if ((electrical || latestSpec?.domain === "flowchart") && (key === "delete" || key === "backspace")) {
       event.preventDefault();
-      deleteSelectedPart();
+      if (selectedWire !== undefined) deleteSelectedTransition();
+      else deleteSelectedPart();
       return;
     }
     if (electrical && key === "r") {
@@ -1835,7 +1946,7 @@ window.addEventListener("keydown", (event) => {
       selectAdjacentPart(-1);
       return;
     }
-    if (electrical && key === "w") {
+    if ((electrical || latestSpec?.domain === "flowchart") && key === "w") {
       event.preventDefault();
       const index = adjacentWireIndex(latestSpec?.edges?.length ?? 0, selectedWire, event.shiftKey ? -1 : 1);
       if (index !== undefined) selectWire(index);

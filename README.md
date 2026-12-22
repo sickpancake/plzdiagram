@@ -280,7 +280,15 @@ diagnostic, file and export workflow as circuits, with inspector editing for
 node type, ID and label. Open the review-loop example and choose **New** to
 start a fresh flowchart. Choose a type and **Add node** to create a node even
 in an empty chart. Deleting a node also removes its incoming and outgoing
-transitions. **Undo** restores them together. Future performance checks
+transitions. **Undo** restores them together.
+
+Select a flowchart node, choose a destination in the inspector, enter an optional
+label and click **Add transition**. Click an arrow or its label to edit either
+endpoint, change the label or delete that transition. **W** and **Shift+W** cycle
+through transitions. The inspector shows Rust validation errors before applying
+an invalid edit. Click a transition diagnostic to repair it in the inspector.
+
+Future performance checks
 should measure time to the first usable diagram, memory, and frame times
 during pan, zoom and rotation on each platform.
 
