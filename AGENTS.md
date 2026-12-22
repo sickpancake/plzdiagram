@@ -57,7 +57,8 @@ Built:
   parallel insertion, ground taps, branch duplication, deletion/rotation/replacement,
   reference-safe renaming, undo/redo and a component inspector for labels and catalog-backed
   properties. Flowcharts use the same JSON editor, diagnostics, selection, inspector editing
-  of type, ID and label, pan/zoom, file and export workflow.
+  of type, ID and label, pan/zoom, file and export workflow. Add flowchart nodes
+  from the catalog and delete them together with their incident transitions.
 Planned, not built: non-series-parallel circuits (bridges), math domain layout and rules,
 freeform visual editing and PNG/PDF from the Python CLI. `crates/domains` reserves `flowchart`,
 `electrical` and `math`; none is registered as an engine yet.

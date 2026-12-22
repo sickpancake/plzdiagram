@@ -277,7 +277,10 @@ Use `npm run tauri -- dev` for a local development window. The app uses the
 Rust domain layouts and SVG renderers directly; the TypeScript shell handles
 editing, diagnostics, pan/zoom and inspection. Flowcharts use the same JSON,
 diagnostic, file and export workflow as circuits, with inspector editing for
-node type, ID and label. Future performance checks
+node type, ID and label. Open the review-loop example and choose **New** to
+start a fresh flowchart. Choose a type and **Add node** to create a node even
+in an empty chart. Deleting a node also removes its incoming and outgoing
+transitions. **Undo** restores them together. Future performance checks
 should measure time to the first usable diagram, memory, and frame times
 during pan, zoom and rotation on each platform.
 

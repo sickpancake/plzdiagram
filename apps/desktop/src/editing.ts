@@ -341,6 +341,27 @@ export function starterFlowchartSpec(): DiagramSpec {
   };
 }
 
+export function addFlowchartNode(source: DiagramSpec, kind: string, catalog: CatalogPart[]) {
+  if (source.domain !== "flowchart" ||
+      !catalog.some((part) => part.domain === "flowchart" && part.kind === kind)) {
+    return undefined;
+  }
+  const spec = copySpec(source);
+  const id = nextNodeId(spec, kind);
+  spec.nodes.push({ id, type: kind });
+  return { spec, id };
+}
+
+export function removeFlowchartNode(source: DiagramSpec, id: string): DiagramSpec | undefined {
+  if (source.domain !== "flowchart" || source.nodes.filter((node) => node.id === id).length !== 1) {
+    return undefined;
+  }
+  const spec = copySpec(source);
+  spec.nodes = spec.nodes.filter((node) => node.id !== id);
+  if (spec.edges) spec.edges = spec.edges.filter((edge) => edge.from !== id && edge.to !== id);
+  return spec;
+}
+
 export type IssueQuickFix =
   | { action: "nominal-reading"; nodeId: string; label: string }
   | { action: "replace-kind"; nodeId: string; kind: string; label: string };
@@ -644,6 +665,9 @@ export function replacePartKind(
   const node = source.nodes.find((item) => item.id === id);
   const oldPart = catalog.find((item) => item.kind === node?.type);
   const newPart = catalog.find((item) => item.kind === newKind);
+  if (source.domain === "flowchart") {
+    return node && newPart?.domain === "flowchart" ? updateNodeKind(source, id, newKind) : undefined;
+  }
   if (
     !node ||
     node.type === newKind ||
