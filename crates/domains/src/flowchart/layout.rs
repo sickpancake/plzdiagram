@@ -1,13 +1,14 @@
 //! Deterministic layered flowchart layout. Forward transitions flow downward;
 //! feedback transitions leave on the right so cyclic flowcharts still resolve.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use plzdiagram_core::{DiagramSpec, Geometry, Issue, Placement, ResolvedLayout, Scene, Version};
 
 use super::endpoint_id;
 
 pub(crate) const FONT: f64 = 13.0;
+pub(crate) const EDGE_FONT: f64 = 11.0;
 pub(crate) const LINE_HEIGHT: f64 = 18.0;
 pub(crate) const CHARACTER_WIDTH: f64 = 7.0;
 pub(crate) const TEXT_PADDING: f64 = 32.0;
@@ -41,34 +42,13 @@ pub(crate) fn node_size(node: &plzdiagram_core::Node) -> [f64; 2] {
     [(width / 4.0).ceil() * 4.0, height]
 }
 
-fn graph(spec: &DiagramSpec) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
-    let indices: BTreeMap<_, _> = spec
-        .nodes
-        .iter()
-        .enumerate()
-        .map(|(index, node)| (node.id.as_str(), index))
-        .collect();
-    let mut outgoing = vec![Vec::new(); spec.nodes.len()];
-    let mut incoming = vec![Vec::new(); spec.nodes.len()];
-    for edge in &spec.edges {
-        let Some(&from) = indices.get(endpoint_id(&edge.from)) else {
-            continue;
-        };
-        let Some(&to) = indices.get(endpoint_id(&edge.to)) else {
-            continue;
-        };
-        outgoing[from].push(to);
-        incoming[to].push(from);
-    }
-    (outgoing, incoming)
-}
-
 /// A deterministic ordering with cycle-breaking edges chosen in spec order.
 fn topological_order(incoming: &[Vec<usize>], outgoing: &[Vec<usize>]) -> Vec<usize> {
     let count = incoming.len();
     let mut degree: Vec<usize> = incoming.iter().map(Vec::len).collect();
     let mut ready: VecDeque<usize> = (0..count).filter(|&node| degree[node] == 0).collect();
     let mut emitted = vec![false; count];
+    let mut restart = 0..count;
     let mut order = Vec::with_capacity(count);
     while order.len() < count {
         let node = loop {
@@ -78,7 +58,7 @@ fn topological_order(incoming: &[Vec<usize>], outgoing: &[Vec<usize>]) -> Vec<us
                 break node;
             }
             if ready.is_empty()
-                && let Some(node) = (0..count).find(|&node| !emitted[node])
+                && let Some(node) = restart.find(|&node| !emitted[node])
             {
                 break node;
             }
@@ -167,99 +147,259 @@ fn ordered_ranks(
     groups
 }
 
-fn place(spec: &DiagramSpec, groups: &[Vec<usize>]) -> BTreeMap<String, Placement<[f64; 2]>> {
-    let sizes: Vec<_> = spec.nodes.iter().map(node_size).collect();
-    let slot = sizes.iter().map(|size| size[0]).fold(120.0, f64::max) + X_GAP;
-    let mut y = 0.0;
+type Point = [f64; 2];
+const TRACK: f64 = 28.0;
+
+fn port(node: &Placement<Point>, decision: bool, dx: f64, bottom: bool) -> Point {
+    let [x, y] = node.min;
+    let w = node.max[0] - x;
+    let inset = if decision {
+        dx.abs() * (node.max[1] - y) / w
+    } else {
+        0.0
+    };
+    [
+        x + w / 2.0 + dx,
+        if bottom {
+            node.max[1] - inset
+        } else {
+            y + inset
+        },
+    ]
+}
+
+#[derive(Clone, Copy, Default)]
+enum Lane {
+    #[default]
+    Forward,
+    Side(f64),
+    Detour(f64),
+}
+
+#[derive(Default)]
+struct Link {
+    ends: [usize; 2],
+    label_width: f64,
+    lane: Lane,
+    offsets: [f64; 2],
+    turns: [f64; 2],
+}
+
+fn anchors(
+    spec: &DiagramSpec,
+    groups: &[Vec<usize>],
+    ranks: &[usize],
+    columns: &[usize],
+    links: &mut [Link],
+) -> Vec<Point> {
+    let mut used_right = vec![false; ranks.len()];
+    let mut attachments = vec![[Vec::new(), Vec::new()]; ranks.len()];
+    let mut lane_x = 12.0;
+    for (i, link) in links.iter_mut().enumerate() {
+        let [from, to] = link.ends;
+        if ranks[to] != ranks[from] + 1 {
+            let width = (link.label_width + 16.0).max(48.0);
+            let x = lane_x + width / 2.0;
+            lane_x += width;
+            if from != to
+                && link
+                    .ends
+                    .iter()
+                    .all(|&n| columns[n] + 1 == groups[ranks[n]].len() && !used_right[n])
+            {
+                link.lane = Lane::Side(x);
+                used_right[from] = true;
+                used_right[to] = true;
+                continue;
+            }
+            link.lane = Lane::Detour(x);
+        }
+        attachments[from][0].push(i);
+        attachments[to][1].push(i);
+    }
+
+    // Order anchors by the opposite column, with outside lanes on the right.
+    let mut sizes: Vec<_> = spec.nodes.iter().map(node_size).collect();
+    for (node, sides) in attachments.iter_mut().enumerate() {
+        for (side, edges) in sides.iter_mut().enumerate() {
+            if edges.is_empty() || edges.len() == 1 && spec.nodes[node].kind != "end" {
+                continue;
+            }
+            edges.sort_by_key(|&i| match links[i].lane {
+                Lane::Forward => columns[links[i].ends[1 - side]],
+                _ => usize::MAX,
+            });
+            let step = edges
+                .iter()
+                .filter(|&&i| matches!(links[i].lane, Lane::Forward))
+                .map(|&i| links[i].label_width + 12.0)
+                .fold(24.0, f64::max);
+            let span = step * (edges.len() - 1) as f64;
+            let [width, height] = sizes[node];
+            let padding = match spec.nodes[node].kind.as_str() {
+                "start" | "end" => height + 20.0,
+                "decision" => span + 20.0,
+                _ => 40.0,
+            };
+            sizes[node][0] = width.max(span + padding);
+            for (index, &i) in edges.iter().enumerate() {
+                links[i].offsets[side] = index as f64 * step - span / 2.0;
+            }
+        }
+    }
+    sizes
+}
+
+fn reserve_tracks(links: &mut [Link], ranks: &[usize], x: &[f64], rows: usize) -> Vec<f64> {
+    // Stems from opposite rows can coincide even when their elbows are distinct.
+    let mut departures = BTreeSet::new();
+    for link in links.iter() {
+        let [from, to] = link.ends;
+        let start = x[from] + link.offsets[0];
+        if matches!(link.lane, Lane::Detour(_))
+            || matches!(link.lane, Lane::Forward) && start != x[to] + link.offsets[1]
+        {
+            departures.insert((ranks[from] + 1, start.to_bits()));
+        }
+    }
+
+    // Track zero is below straight-edge labels. Each gap belongs to the row below it.
+    let mut gaps = vec![0.0; rows + 1];
+    let mut occupied = vec![None; rows + 1];
+    let mut reserve = |gap: usize, left: f64, right: f64| {
+        if let Some((lo, hi)) = occupied[gap]
+            && (right < lo || left > hi)
+        {
+            occupied[gap] = Some((left.min(lo), right.max(hi)));
+            return gaps[gap] - TRACK;
+        }
+        occupied[gap] = Some((left, right));
+        let offset = gaps[gap];
+        gaps[gap] += TRACK;
+        offset
+    };
+    for link in links {
+        let [from, to] = link.ends;
+        if departures.contains(&(ranks[to], (x[to] + link.offsets[1]).to_bits())) {
+            link.offsets[1] += 10.0;
+        }
+        let a = x[from] + link.offsets[0];
+        let b = x[to] + link.offsets[1];
+        match link.lane {
+            Lane::Detour(_) => {
+                link.turns = [
+                    reserve(ranks[from] + 1, a, f64::INFINITY),
+                    reserve(ranks[to], b, f64::INFINITY),
+                ]
+            }
+            Lane::Forward if a != b => {
+                let half = ((a - b).abs() + 40.0).max(link.label_width + 12.0) / 2.0;
+                let center = (a + b) / 2.0;
+                link.turns[0] = reserve(ranks[to], center - half, center + half);
+            }
+            _ => (),
+        }
+    }
+    gaps
+}
+
+fn place(
+    spec: &DiagramSpec,
+    groups: &[Vec<usize>],
+    ranks: &[usize],
+    links: &mut [Link],
+) -> Scene<Point> {
+    let columns = positions(groups, ranks.len());
+    let sizes = anchors(spec, groups, ranks, &columns, links);
+    let mut spans: Vec<_> = sizes.iter().map(|size| size[0]).collect();
+    for link in links
+        .iter()
+        .filter(|link| matches!(link.lane, Lane::Forward))
+    {
+        for (node, offset) in link.ends.into_iter().zip(link.offsets) {
+            spans[node] = spans[node].max(2.0 * offset.abs() + link.label_width);
+        }
+    }
+    let slot = spans.iter().copied().fold(120.0, f64::max) + X_GAP;
+    let x: Vec<_> = columns
+        .iter()
+        .enumerate()
+        .map(|(n, &col)| (col as f64 - (groups[ranks[n]].len() - 1) as f64 / 2.0) * slot)
+        .collect();
+    let right = x
+        .iter()
+        .zip(spans)
+        .map(|(x, span)| x + span / 2.0)
+        .fold(0.0, f64::max);
+    let gaps = reserve_tracks(links, ranks, &x, groups.len());
     let mut nodes = BTreeMap::new();
-    for group in groups {
-        let row_height = group
-            .iter()
-            .map(|&node| sizes[node][1])
-            .fold(44.0, f64::max);
-        let first = -slot * group.len().saturating_sub(1) as f64 / 2.0;
-        for (column, &index) in group.iter().enumerate() {
-            let [width, height] = sizes[index];
-            let center_x = first + slot * column as f64;
-            let center_y = y + row_height / 2.0;
+    let mut y = 0.0;
+    let mut first_track = Vec::new();
+    for (rank, group) in groups.iter().enumerate() {
+        let extra = (gaps[rank] - TRACK).max(0.0);
+        if rank != 0 {
+            y += Y_GAP + extra;
+        }
+        first_track.push(y - 32.0 - extra);
+        let height = group.iter().map(|&n| sizes[n][1]).fold(44.0, f64::max);
+        for &n in group {
+            let [w, h] = sizes[n];
+            let top = y + (height - h) / 2.0;
             nodes.insert(
-                spec.nodes[index].id.clone(),
+                spec.nodes[n].id.clone(),
                 Placement {
-                    min: [center_x - width / 2.0, center_y - height / 2.0],
-                    max: [center_x + width / 2.0, center_y + height / 2.0],
+                    min: [x[n] - w / 2.0, top],
+                    max: [x[n] + w / 2.0, top + h],
                     ports: BTreeMap::new(),
                 },
             );
         }
-        y += row_height + Y_GAP;
+        y += height;
     }
-    nodes
-}
-
-fn center(placement: &Placement<[f64; 2]>) -> [f64; 2] {
-    [
-        (placement.min[0] + placement.max[0]) / 2.0,
-        (placement.min[1] + placement.max[1]) / 2.0,
-    ]
-}
-
-fn route(
-    source: &Placement<[f64; 2]>,
-    target: &Placement<[f64; 2]>,
-    source_rank: usize,
-    target_rank: usize,
-    edge_index: usize,
-    right_edge: f64,
-    side_lane: usize,
-) -> Vec<[f64; 2]> {
-    let [sx, sy] = center(source);
-    let [tx, ty] = center(target);
-    if source_rank < target_rank {
-        let start = [sx, source.max[1]];
-        let end = [tx, target.min[1]];
-        if target_rank > source_rank + 1 {
-            let start = [source.max[0], sy];
-            let end = [target.max[0], ty];
-            let lane = right_edge + 36.0 + 16.0 * side_lane as f64;
-            return vec![start, [lane, sy], [lane, ty], end];
-        }
-        if sx == tx {
-            return vec![start, end];
-        }
-        let middle = (start[1] + end[1]) / 2.0;
-        return vec![start, [sx, middle], [tx, middle], end];
-    }
-    if source_rank > target_rank {
-        let start = [source.max[0], sy];
-        let end = [target.max[0], ty];
-        let lane = right_edge + 36.0 + 16.0 * side_lane as f64;
-        return vec![start, [lane, sy], [lane, ty], end];
-    }
-
-    if source.min == target.min && source.max == target.max {
-        let x = source.max[0] + 32.0;
-        let y = source.min[1] - 24.0;
-        return vec![
-            [source.max[0], sy],
-            [x, sy],
-            [x, y],
-            [sx, y],
-            [sx, source.min[1]],
-        ];
-    }
-    let forward = sx <= tx;
-    let start = if forward {
-        [source.max[0], sy]
-    } else {
-        [source.min[0], sy]
-    };
-    let end = if forward {
-        [target.min[0], ty]
-    } else {
-        [target.max[0], ty]
-    };
-    let channel = source.max[1].max(target.max[1]) + 14.0 + 12.0 * (edge_index % 3) as f64;
-    vec![start, [start[0], channel], [end[0], channel], end]
+    first_track.push(y + 32.0);
+    let routes = links
+        .iter()
+        .map(|link| {
+            let [from, to] = link.ends;
+            let source = &nodes[&spec.nodes[from].id];
+            let target = &nodes[&spec.nodes[to].id];
+            if let Lane::Side(lane) = link.lane {
+                let side = |p: &Placement<Point>| [p.max[0], (p.min[1] + p.max[1]) / 2.0];
+                let (a, b) = (side(source), side(target));
+                return vec![a, [right + lane, a[1]], [right + lane, b[1]], b];
+            }
+            let start = port(
+                source,
+                spec.nodes[from].kind == "decision",
+                link.offsets[0],
+                true,
+            );
+            let end = port(
+                target,
+                spec.nodes[to].kind == "decision",
+                link.offsets[1],
+                false,
+            );
+            let y1 = first_track[ranks[from] + 1] + link.turns[0];
+            if let Lane::Detour(lane) = link.lane {
+                let y2 = first_track[ranks[to]] + link.turns[1];
+                return vec![
+                    start,
+                    [start[0], y1],
+                    [right + lane, y1],
+                    [right + lane, y2],
+                    [end[0], y2],
+                    end,
+                ];
+            }
+            if start[0] == end[0] {
+                vec![start, end]
+            } else {
+                vec![start, [start[0], y1], [end[0], y1], end]
+            }
+        })
+        .collect();
+    Scene { nodes, routes }
 }
 
 /// Lay out every valid flowchart, including disconnected parts and feedback loops.
@@ -268,50 +408,36 @@ pub fn layout(spec: &DiagramSpec) -> Result<ResolvedLayout, Vec<Issue>> {
     if !issues.is_empty() {
         return Err(issues);
     }
-    let (outgoing, incoming) = graph(spec);
-    let order = topological_order(&incoming, &outgoing);
-    let ranks = ranks(&outgoing, &order);
-    let groups = ordered_ranks(spec.nodes.len(), &ranks, &order, &outgoing, &incoming);
-    let nodes = place(spec, &groups);
-    let right_edge = nodes
-        .values()
-        .map(|placement| placement.max[0])
-        .fold(0.0, f64::max);
+    let count = spec.nodes.len();
     let indices: BTreeMap<_, _> = spec
         .nodes
         .iter()
         .enumerate()
         .map(|(index, node)| (node.id.as_str(), index))
         .collect();
-    let mut side_lanes = 0;
-    let routes = spec
-        .edges
-        .iter()
-        .enumerate()
-        .map(|(index, edge)| {
-            let from = indices[endpoint_id(&edge.from)];
-            let to = indices[endpoint_id(&edge.to)];
-            let side_lane = if ranks[from] > ranks[to] || ranks[to] > ranks[from] + 1 {
-                let lane = side_lanes;
-                side_lanes += 1;
-                lane
-            } else {
-                0
-            };
-            route(
-                &nodes[spec.nodes[from].id.as_str()],
-                &nodes[spec.nodes[to].id.as_str()],
-                ranks[from],
-                ranks[to],
-                index,
-                right_edge,
-                side_lane,
-            )
-        })
-        .collect();
+    let mut outgoing = vec![Vec::new(); count];
+    let mut incoming = vec![Vec::new(); count];
+    let mut links = Vec::with_capacity(spec.edges.len());
+    for edge in &spec.edges {
+        let from = indices[endpoint_id(&edge.from)];
+        let to = indices[endpoint_id(&edge.to)];
+        outgoing[from].push(to);
+        incoming[to].push(from);
+        links.push(Link {
+            ends: [from, to],
+            label_width: edge.label.as_deref().map_or(0.0, |label| {
+                crate::svg::text_width(label.trim(), (EDGE_FONT * 1.4).round())
+            }),
+            ..Link::default()
+        });
+    }
+    let order = topological_order(&incoming, &outgoing);
+    let ranks = ranks(&outgoing, &order);
+    let groups = ordered_ranks(count, &ranks, &order, &outgoing, &incoming);
+    let scene = place(spec, &groups, &ranks, &mut links);
     Ok(ResolvedLayout {
         version: Version::Draft1,
         spec: spec.clone(),
-        geometry: Geometry::Plane(Scene { nodes, routes }),
+        geometry: Geometry::Plane(scene),
     })
 }

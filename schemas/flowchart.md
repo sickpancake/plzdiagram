@@ -38,8 +38,11 @@ After shape and endpoint validation, Rust checks domain semantics:
 orders each layer deterministically, and returns the shared 2D
 `ResolvedLayout`. It accepts disconnected and cyclic flowcharts by choosing
 the first unplaced node in input order as a deterministic restart. Edges route
-orthogonally; rank-skipping and backward edges use side lanes and self-loops use
-a fixed loop.
+at right angles. Repeated transitions have separate attachment points.
+Column spacing and the drawing bounds account for transition label widths.
+Self-loops, backward edges and edges that skip rows use distinct outside lanes.
+Where another node blocks a side exit, the transition turns in the gap between
+rows. Lines can still cross each other in dense graphs.
 
 The Rust SVG renderer draws start and end nodes as rounded rectangles,
 process nodes as rectangles, decision nodes as diamonds, and arrowheads on
